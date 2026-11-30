@@ -24,7 +24,7 @@ export function buildPopoutUrl(
     tabId,
     kind,
   });
-  return `index.html?${params.toString()}`;
+  return `/?${params.toString()}`;
 }
 
 export function parsePopoutParams(search: string): PopoutParams {
@@ -43,7 +43,8 @@ export function parsePopoutParams(search: string): PopoutParams {
 
 export function savePopoutTabData(tabId: string, tab: SessionTab): void {
   try {
-    localStorage.setItem(
+    if (typeof window === "undefined" || !window.localStorage) return;
+    window.localStorage.setItem(
       `${POPOUT_STORAGE_PREFIX}${tabId}`,
       JSON.stringify(tab),
     );
@@ -54,7 +55,8 @@ export function savePopoutTabData(tabId: string, tab: SessionTab): void {
 
 export function loadPopoutTabData(tabId: string): SessionTab | null {
   try {
-    const raw = localStorage.getItem(`${POPOUT_STORAGE_PREFIX}${tabId}`);
+    if (typeof window === "undefined" || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(`${POPOUT_STORAGE_PREFIX}${tabId}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as SessionTab;
     if (!parsed || typeof parsed !== "object" || !parsed.id || !parsed.layout) {
@@ -68,7 +70,8 @@ export function loadPopoutTabData(tabId: string): SessionTab | null {
 
 export function clearPopoutTabData(tabId: string): void {
   try {
-    localStorage.removeItem(`${POPOUT_STORAGE_PREFIX}${tabId}`);
+    if (typeof window === "undefined" || !window.localStorage) return;
+    window.localStorage.removeItem(`${POPOUT_STORAGE_PREFIX}${tabId}`);
   } catch {
     // Ignore cleanup errors
   }

@@ -16,6 +16,7 @@ Read the document below that matches what you are working on:
 | Vault, encryption (AES-GCM/PBKDF2), master password, auto-lock | [`docs/security-and-vault.md`](file:///Users/danial/Documents/Projects/foxinal/docs/security-and-vault.md)     |
 | Hosts, groups, import/export, data models                      | [`docs/inventory-and-data.md`](file:///Users/danial/Documents/Projects/foxinal/docs/inventory-and-data.md)     |
 | UI components, Tailwind CSS v4, themes, styling                | [`docs/ui-and-styling.md`](file:///Users/danial/Documents/Projects/foxinal/docs/ui-and-styling.md)             |
+| Frontend Next.js style guide & folder conventions              | [`docs/style-guide/README.md`](file:///Users/danial/Documents/Projects/foxinal/docs/style-guide/README.md) · [`.cursor/rules/`](file:///Users/danial/Documents/Projects/foxinal/foxinal-app/.cursor/rules) |
 | Build commands, dependencies, version bumping                  | [`docs/development-workflow.md`](file:///Users/danial/Documents/Projects/foxinal/docs/development-workflow.md) |
 | Feature roadmap, planned capabilities, milestone tracking      | [`docs/roadmap.md`](file:///Users/danial/Documents/Projects/foxinal/docs/roadmap.md)                           |
 
@@ -39,5 +40,6 @@ Read the document below that matches what you are working on:
    - Register all new commands in `src-tauri/src/lib.rs` and update permission capabilities if required.
 
 5. **UI & Code Standards**:
-   - React 19 + TypeScript (strict mode).
-   - Tailwind CSS v4 + Radix UI + Tabler Icons (`@tabler/icons-react`).
+   - Next.js 16 Static Export (`output: "export"`) + React 19 + TypeScript (strict mode).
+   - Tailwind CSS v4 + Radix UI / shadcn (`src/components/ui/*`) + Tabler Icons (`@tabler/icons-react`).
+   - Follow folder-per-component (`<name>/index.tsx`), named exports (except Next route files), single `<main>` in `src/app/layout.tsx`, and `.cursor/rules/*.mdc` conventions.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createFoxinalEditorTheme } from "./theme";
+import { createFoxinalEditorTheme } from "@/sftp/editor/theme";
 import { resolveTerminalTheme } from "@/settings/terminalPrefs";
 
 describe("editor theme creator", () => {

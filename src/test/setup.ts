@@ -1,5 +1,13 @@
 import "@testing-library/jest-dom/vitest";
+import { webcrypto } from "node:crypto";
 import { vi } from "vitest";
+
+if (!globalThis.crypto?.subtle) {
+  Object.defineProperty(globalThis, "crypto", {
+    value: webcrypto,
+    configurable: true,
+  });
+}
 
 // Mock Tauri core invoke
 vi.mock("@tauri-apps/api/core", () => ({

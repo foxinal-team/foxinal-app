@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import {
   basenameFromPath,
   buildExportPayload,
+  buildItemExportPayload,
   EXPORT_FORMAT,
   EXPORT_VERSION,
   exportFilename,
@@ -145,6 +146,39 @@ describe("Inventory Transfer Suite", () => {
       expect(payload.scope).toBe("group");
       expect(payload.groupName).toBeUndefined();
       expect(payload.items.length).toBe(0);
+    });
+  });
+
+  describe("buildItemExportPayload", () => {
+    it("exports a single host with parentId reset to null", () => {
+      const payload = buildItemExportPayload(testInventory, "host-pg");
+
+      expect(payload.scope).toBe("group");
+      expect(payload.groupName).toBe("Postgres Master");
+      expect(payload.items).toHaveLength(1);
+      expect(payload.items[0].id).toBe("host-pg");
+      expect(payload.items[0].parentId).toBeNull();
+    });
+
+    it("exports a group wrapper with parentId null alongside its descendants", () => {
+      const payload = buildItemExportPayload(testInventory, "grp-db");
+
+      expect(payload.scope).toBe("group");
+      expect(payload.groupName).toBe("Databases");
+      expect(payload.items).toHaveLength(2);
+
+      const dbGroup = payload.items.find((i) => i.id === "grp-db");
+      const pgHost = payload.items.find((i) => i.id === "host-pg");
+
+      expect(dbGroup).toBeDefined();
+      expect(dbGroup!.parentId).toBeNull();
+      expect(pgHost).toBeDefined();
+      expect(pgHost!.parentId).toBe("grp-db");
+    });
+
+    it("returns an empty payload when itemId does not exist", () => {
+      const payload = buildItemExportPayload(testInventory, "missing-id");
+      expect(payload.items).toHaveLength(0);
     });
   });
 

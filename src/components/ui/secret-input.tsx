@@ -28,7 +28,7 @@ function SecretToggle({
       variant="ghost"
       size="icon-sm"
       className={cn(
-        "z-10 shrink-0 bg-[var(--field-bg)] text-ink-muted hover:bg-[var(--field-bg)] hover:text-ink",
+        "z-10 shrink-0 border-0 bg-transparent text-ink-muted shadow-none hover:bg-foreground/5 hover:text-ink",
         className,
       )}
       disabled={disabled}

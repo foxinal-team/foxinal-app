@@ -1,0 +1,324 @@
+import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
+import {
+  IconCopy,
+  IconFileExport,
+  IconFolder,
+  IconGripVertical,
+  IconPencil,
+  IconServer,
+  IconTrash,
+} from "@tabler/icons-react";
+import { Button } from "@/components/ui/button";
+import { hostSummary, type GroupItem, type HostItem } from "@/inventory/types";
+import type { InventoryLayout } from "@/inventory/viewPrefs";
+import { cn } from "@/lib/utils";
+
+const actionIcon = { size: 16, stroke: 1.75 } as const;
+const typeIcon = { size: 20, stroke: 1.75 } as const;
+
+type InventoryCardShellProps = {
+  layout: InventoryLayout;
+  isDragging: boolean;
+  isDropTarget?: boolean;
+  dropId?: string;
+  dropKind?: "group";
+  title: string;
+  itemName: string;
+  badgeLabel: string;
+  subtitle: string | null;
+  icon: ReactNode;
+  iconBgClass: string;
+  actions: ReactNode;
+  onDoubleClick: () => void;
+  onBeginDrag: (e: ReactPointerEvent) => void;
+};
+
+function InventoryCardShell({
+  layout,
+  isDragging,
+  isDropTarget = false,
+  dropId,
+  dropKind,
+  title,
+  itemName,
+  badgeLabel,
+  subtitle,
+  icon,
+  iconBgClass,
+  actions,
+  onDoubleClick,
+  onBeginDrag,
+}: InventoryCardShellProps) {
+  const isGrid = layout === "grid";
+
+  const body = (
+    <div
+      className={cn(
+        "flex min-w-0 flex-1 items-center gap-2.5 text-left text-ink",
+        isGrid ? "pt-1.5 pb-0.5" : "px-1 py-2",
+      )}
+    >
+      <span
+        className={cn("grid size-9 shrink-0 place-items-center rounded-sm", iconBgClass)}
+        aria-hidden
+      >
+        {icon}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-[0.68rem] font-bold tracking-wide text-ink-muted uppercase">
+          {badgeLabel}
+        </span>
+        <span className="truncate text-[0.9rem] font-bold text-ink">{itemName}</span>
+        {subtitle ? (
+          <span className="truncate text-[0.75rem] text-ink-muted">{subtitle}</span>
+        ) : null}
+      </span>
+    </div>
+  );
+
+  const dragHandle = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      className={cn(
+        "shrink-0 cursor-grab text-ink-muted active:cursor-grabbing",
+        isGrid ? "size-7" : "size-8",
+      )}
+      title="Drag to move"
+      aria-label={`Drag ${itemName} to move`}
+      tabIndex={-1}
+      data-fox-card-action={isGrid ? undefined : ""}
+      onPointerDown={onBeginDrag}
+      onDoubleClick={isGrid ? undefined : (e) => e.stopPropagation()}
+    >
+      <IconGripVertical {...actionIcon} aria-hidden />
+    </Button>
+  );
+
+  return (
+    <div
+      className={cn(
+        "group/card flex cursor-pointer rounded-md border border-line bg-surface shadow-(--shadow-sm) backdrop-blur-[var(--blur-sm)] transition-[border-color,background-color,box-shadow] hover:border-fox/35 hover:bg-surface/90",
+        isGrid ? "flex-col items-stretch p-2" : "items-center gap-0.5 p-1",
+        isDragging && "opacity-45",
+        isDropTarget && "border-fox/50 bg-fox/8 outline outline-dashed outline-fox/40",
+      )}
+      role="listitem"
+      data-fox-drop={dropId}
+      data-fox-drop-kind={dropKind}
+      title={title}
+      onDoubleClick={(e) => {
+        if ((e.target as HTMLElement).closest("[data-fox-card-action]")) return;
+        onDoubleClick();
+      }}
+    >
+      {isGrid ? (
+        <>
+          <div
+            className="flex items-center justify-between gap-1"
+            data-fox-card-action=""
+            onDoubleClick={(e) => e.stopPropagation()}
+          >
+            {dragHandle}
+            <div className="flex shrink-0 items-center gap-0.5">{actions}</div>
+          </div>
+          {body}
+        </>
+      ) : (
+        <>
+          {dragHandle}
+          {body}
+          <div
+            className="flex shrink-0 items-center gap-0.5"
+            data-fox-card-action=""
+            onDoubleClick={(e) => e.stopPropagation()}
+          >
+            {actions}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+type GroupCardProps = {
+  group: GroupItem;
+  layout: InventoryLayout;
+  location: string | null;
+  isDragging: boolean;
+  isDropTarget: boolean;
+  onOpen: (groupId: string) => void;
+  onRename: (group: GroupItem) => void;
+  onExport: (group: GroupItem) => void;
+  onDelete: (group: GroupItem) => void;
+  onBeginDrag: (e: ReactPointerEvent, id: string) => void;
+};
+
+export function GroupCard({
+  group,
+  layout,
+  location,
+  isDragging,
+  isDropTarget,
+  onOpen,
+  onRename,
+  onExport,
+  onDelete,
+  onBeginDrag,
+}: GroupCardProps) {
+  const btnSize = layout === "grid" ? "size-7" : "size-8";
+
+  return (
+    <InventoryCardShell
+      layout={layout}
+      isDragging={isDragging}
+      isDropTarget={isDropTarget}
+      dropId={group.id}
+      dropKind="group"
+      title="Double-click to open group"
+      itemName={group.name}
+      badgeLabel="Group"
+      subtitle={location}
+      icon={<IconFolder {...typeIcon} />}
+      iconBgClass="bg-leaf/12 text-[var(--leaf)]"
+      onDoubleClick={() => onOpen(group.id)}
+      onBeginDrag={(e) => onBeginDrag(e, group.id)}
+      actions={
+        <>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className={btnSize}
+            aria-label={`Rename ${group.name}`}
+            title="Rename"
+            onClick={() => onRename(group)}
+          >
+            <IconPencil {...actionIcon} aria-hidden />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className={btnSize}
+            aria-label={`Export ${group.name}`}
+            title="Export folder"
+            onClick={() => onExport(group)}
+          >
+            <IconFileExport {...actionIcon} aria-hidden />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className={cn(
+              btnSize,
+              "text-destructive hover:bg-destructive/10 hover:text-destructive",
+            )}
+            aria-label={`Delete ${group.name}`}
+            title="Delete"
+            onClick={() => onDelete(group)}
+          >
+            <IconTrash {...actionIcon} aria-hidden />
+          </Button>
+        </>
+      }
+    />
+  );
+}
+
+type HostCardProps = {
+  host: HostItem;
+  layout: InventoryLayout;
+  location: string | null;
+  isDragging: boolean;
+  onConnect: (host: HostItem) => void;
+  onDuplicate: (host: HostItem) => void;
+  onEdit: (host: HostItem) => void;
+  onExport: (host: HostItem) => void;
+  onDelete: (host: HostItem) => void;
+  onBeginDrag: (e: ReactPointerEvent, id: string) => void;
+};
+
+export function HostCard({
+  host,
+  layout,
+  location,
+  isDragging,
+  onConnect,
+  onDuplicate,
+  onEdit,
+  onExport,
+  onDelete,
+  onBeginDrag,
+}: HostCardProps) {
+  const btnSize = layout === "grid" ? "size-7" : "size-8";
+  const meta = location ? `${location} · ${hostSummary(host)}` : hostSummary(host);
+
+  return (
+    <InventoryCardShell
+      layout={layout}
+      isDragging={isDragging}
+      title="Double-click to connect"
+      itemName={host.name}
+      badgeLabel="Host"
+      subtitle={meta}
+      icon={<IconServer {...typeIcon} />}
+      iconBgClass="bg-fox/12 text-fox"
+      onDoubleClick={() => onConnect(host)}
+      onBeginDrag={(e) => onBeginDrag(e, host.id)}
+      actions={
+        <>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className={btnSize}
+            aria-label={`Duplicate ${host.name}`}
+            title="Duplicate"
+            onClick={() => onDuplicate(host)}
+          >
+            <IconCopy {...actionIcon} aria-hidden />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className={btnSize}
+            aria-label={`Edit ${host.name}`}
+            title="Edit"
+            onClick={() => onEdit(host)}
+          >
+            <IconPencil {...actionIcon} aria-hidden />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className={btnSize}
+            aria-label={`Export ${host.name}`}
+            title="Export host"
+            onClick={() => onExport(host)}
+          >
+            <IconFileExport {...actionIcon} aria-hidden />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className={cn(
+              btnSize,
+              "text-destructive hover:bg-destructive/10 hover:text-destructive",
+            )}
+            aria-label={`Delete ${host.name}`}
+            title="Delete"
+            onClick={() => onDelete(host)}
+          >
+            <IconTrash {...actionIcon} aria-hidden />
+          </Button>
+        </>
+      }
+    />
+  );
+}

@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ConfirmDeleteDialog } from "@/inventory/ConfirmDeleteDialog";
-import { NameDialog } from "@/inventory/NameDialog";
-import { UpdateAvailableDialog } from "./UpdateAvailableDialog";
-import { Atmosphere } from "./Atmosphere";
-import { ConnectionOverlay } from "./ConnectionOverlay";
+import { ConfirmDeleteDialog } from "@/inventory/confirm-delete-dialog";
+import { NameDialog } from "@/inventory/name-dialog";
+import { UpdateAvailableDialog } from "@/components/update-available-dialog";
+import { Atmosphere } from "@/components/atmosphere";
+import { ConnectionOverlay } from "@/components/connection-overlay";
 
 describe("dialogs and overlays", () => {
   describe("ConfirmDeleteDialog", () => {

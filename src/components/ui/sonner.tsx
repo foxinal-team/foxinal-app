@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useState, type CSSProperties } from "react";
 import {
   IconAlertOctagon,
@@ -11,6 +13,7 @@ import { Toaster as Sonner, type ToasterProps } from "sonner";
 
 function useDocumentTheme(): ToasterProps["theme"] {
   const [theme, setTheme] = useState<ToasterProps["theme"]>(() => {
+    if (typeof document === "undefined") return "system";
     const stored = document.documentElement.dataset.theme;
     return stored === "light" || stored === "dark" || stored === "system"
       ? stored

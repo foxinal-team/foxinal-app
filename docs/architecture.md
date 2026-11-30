@@ -1,6 +1,6 @@
 # Architecture & System Design
 
-Foxinal is a local-first desktop SSH & SFTP client built on **Tauri 2** (Rust) and **React 19** (TypeScript). It delivers native performance and deep OS integration while retaining a modern web-based UI.
+Foxinal is a local-first desktop SSH & SFTP client built on **Tauri 2** (Rust) and **Next.js 16 Static Export / React 19** (TypeScript). It delivers native performance and deep OS integration while retaining a modern web-based UI.
 
 ---
 
@@ -32,12 +32,22 @@ Foxinal is a local-first desktop SSH & SFTP client built on **Tauri 2** (Rust) a
 ```
 foxinal/
 ├── src/                          # Frontend Application Code
-│   ├── components/               # Core UI Views & Overlays
-│   │   ├── Dashboard.tsx         # Host/Group inventory view & navigation
-│   │   ├── TerminalView.tsx      # Multi-tab xterm.js terminal emulator
-│   │   ├── ConnectionOverlay.tsx # Floating connection status / loader
-│   │   ├── ThemeToggle.tsx       # Dark / Light / System switcher
-│   │   └── ui/                   # shadcn / Radix primitives
+│   ├── app/                      # Next.js App Router (Static Export)
+│   │   ├── _components/
+│   │   │   └── foxinal-app/      # Client-only AppShell (unlock & dashboard)
+│   │   ├── layout.tsx            # Root layout, single <main>, fonts & Toaster
+│   │   └── page.tsx              # Thin client entry rendering FoxinalApp
+│   ├── components/               # Shared UI (folder-per-component: <name>/index.tsx)
+│   │   ├── dashboard/            # Main workspace orchestrator & private _components/
+│   │   │   ├── _components/      # dashboard-header, inventory-cards, inventory-view, session-tabs-bar
+│   │   │   ├── index.tsx         # Dashboard orchestrator & dialog host
+│   │   │   ├── use-inventory-drag.ts
+│   │   │   └── use-session-tabs.ts
+│   │   ├── terminal-view/        # Multi-tab xterm.js terminal emulator
+│   │   ├── terminal-split-host/  # Recursive terminal pane splitting
+│   │   ├── connection-overlay/   # Floating connection status / loader
+│   │   ├── theme-toggle/         # Dark / Light / System switcher
+│   │   └── ui/                   # shadcn / Radix primitives (flat)
 │   ├── inventory/                # Host & Group inventory logic
 │   │   ├── store.ts              # LocalStorage inventory persistence
 │   │   ├── types.ts              # Type definitions (Host, Group, Item)
@@ -56,16 +66,25 @@ foxinal/
 │   │   ├── SftpPane.tsx          # Single-pane filesystem / SFTP browser
 │   │   ├── SftpHostPicker.tsx    # Host selection modal for SFTP
 │   │   └── api.ts                # Frontend IPC wrapper for Rust SFTP
+│   ├── app/                      # Next.js App Router (Static Export)
+│   │   ├── layout.tsx            # Root layout, fonts, theme-init & Toaster
+│   │   └── page.tsx              # Client-only entry rendering App
 │   ├── hooks/                    # Custom React hooks (locks, themes)
 │   ├── lib/                      # Utilities, updates, toast notifications
 │   ├── App.tsx                   # Main root view & tab switcher
-│   ├── main.tsx                  # Vite entrypoint
 │   └── index.css                 # Global CSS & Tailwind v4 variables
 ├── src-tauri/                    # Tauri 2 Rust Backend
 │   ├── src/
 │   │   ├── lib.rs                # Tauri command registrations & SSH setup
 │   │   ├── main.rs               # Binary entrypoint
-│   │   └── sftp.rs               # SFTP session management & file transfers
+│   │   └── sftp/                 # SFTP engine & filesystem bridge
+│   │       ├── mod.rs            # SftpState, SSH session establishment & exports
+│   │       ├── types.rs          # Shared DTOs & transfer progress tracker
+│   │       ├── helpers.rs        # Formatting, path, quoting & shell helpers
+│   │       ├── local.rs          # Local filesystem Tauri commands
+│   │       ├── remote.rs         # Remote SFTP/SSH Tauri commands
+│   │       ├── transfer.rs       # Tar/SFTP file & directory transfer engine
+│   │       └── tests.rs          # SFTP & local filesystem unit tests
 │   ├── crates/
 │   │   └── tauri-plugin-pty/     # Custom embedded PTY plugin crate
 │   ├── capabilities/             # Tauri 2 permission capabilities

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { BrandMark } from "./BrandMark";
-import { DialogIcon } from "./DialogIcon";
-import { ThemeToggle } from "./ThemeToggle";
+import { BrandMark } from "@/components/brand-mark";
+import { DialogIcon } from "@/components/dialog-icon";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 describe("atomic components", () => {
   describe("BrandMark", () => {

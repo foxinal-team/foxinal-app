@@ -1,0 +1,17 @@
+---
+description: Core App Router + layer conventions for Foxinal (Next.js Static Export + Tauri)
+globs: src/**/*.{ts,tsx}
+alwaysApply: false
+---
+
+# Core
+
+- App Router (`output: "export"` for Tauri). Routes orchestrate; keep `src/app/page.tsx` and `src/app/layout.tsx` thin.
+- Placement: home/single-route → `src/app/_components/<name>/index.tsx`; shared ≥2 views → `src/components/<name>/index.tsx` (`ui/` flat for shadcn).
+- Reuse before redesign: existing shared/`ui/`/`_components` first — extend with props; do not rebuild chrome per view (see `components.mdc`).
+- Folder-per-component: `<name>/index.tsx` — never flat `_components/foo.tsx`.
+- `lib/` = helpers, IPC wrappers, sessions, updates; `hooks/` = custom React hooks; `inventory/`, `security/`, `settings/`, `sftp/` = domain modules.
+- Client-only Tauri Webview: interactive components use `"use client"`; keep `src/app/layout.tsx` server-compatible for static export prerendering (guard `window`/`document` in any shared utility).
+- Named exports `export function Name()`; default exports only for Next route files (`page.tsx`, `layout.tsx`).
+- Single `<main>` in root layout (`src/app/layout.tsx`) only — never nest `<main>` inside components.
+- If you change these conventions, update this rule + `AGENTS.md` + `docs/style-guide/README.md` together.

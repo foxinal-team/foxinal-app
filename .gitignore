@@ -12,6 +12,9 @@ node_modules
 .pnpm-store
 
 # Frontend build / cache
+.next
+out
+next-env.d.ts
 dist
 dist-ssr
 coverage

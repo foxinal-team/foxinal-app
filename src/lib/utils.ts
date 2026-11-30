@@ -12,3 +12,7 @@ export const isMac =
 
 export const modKey = isMac ? "⌘" : "Ctrl+";
 export const altKey = isMac ? "⌥" : "Alt+";
+
+export function isTauriRuntime(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}

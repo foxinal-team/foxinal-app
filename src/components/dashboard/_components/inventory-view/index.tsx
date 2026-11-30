@@ -1,0 +1,458 @@
+import type { PointerEvent as ReactPointerEvent, RefObject } from "react";
+import {
+  IconChevronRight,
+  IconFileExport,
+  IconFileImport,
+  IconFolder,
+  IconFolderPlus,
+  IconFolders,
+  IconLayoutGrid,
+  IconLayoutList,
+  IconSearch,
+  IconServerSpark,
+  IconSortAscendingLetters,
+  IconSortDescendingLetters,
+  IconX,
+} from "@tabler/icons-react";
+import { GroupCard, HostCard } from "@/components/dashboard/_components/inventory-cards";
+import type { DropTarget } from "@/components/dashboard/use-inventory-drag";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  relativeLocationLabel,
+  type GroupItem,
+  type HostItem,
+  type InventoryItem,
+} from "@/inventory/types";
+import type { InventoryLayout, InventorySort } from "@/inventory/viewPrefs";
+import { cn } from "@/lib/utils";
+
+const iconProps = { size: 18, stroke: 1.75 } as const;
+
+type InventoryViewProps = {
+  items: InventoryItem[];
+  currentGroupId: string | null;
+  currentGroup: InventoryItem | undefined;
+  breadcrumbs: InventoryItem[];
+  groups: GroupItem[];
+  hosts: HostItem[];
+  hasAnyChildren: boolean;
+  hasVisibleItems: boolean;
+  searchQuery: string;
+  searchActive: boolean;
+  searchInputRef: RefObject<HTMLInputElement | null>;
+  layout: InventoryLayout;
+  sortDir: InventorySort;
+  draggingId: string | null;
+  dropTarget: DropTarget | null;
+  onSearchChange: (value: string) => void;
+  onSetLayout: (layout: InventoryLayout) => void;
+  onToggleSort: () => void;
+  onOpenImport: () => void;
+  onExport: () => void;
+  onCreateGroup: () => void;
+  onCreateHost: () => void;
+  onGoToRoot: () => void;
+  onGoToGroup: (id: string) => void;
+  onOpenGroup: (id: string) => void;
+  onRenameGroup: (group: GroupItem) => void;
+  onConnectHost: (host: HostItem) => void;
+  onDuplicateHost: (host: HostItem) => void;
+  onEditHost: (host: HostItem) => void;
+  onExportItem: (item: InventoryItem) => void;
+  onDeleteItem: (item: InventoryItem) => void;
+  onBeginDrag: (e: ReactPointerEvent, itemId: string) => void;
+};
+
+export function InventoryView({
+  items,
+  currentGroupId,
+  currentGroup,
+  breadcrumbs,
+  groups,
+  hosts,
+  hasAnyChildren,
+  hasVisibleItems,
+  searchQuery,
+  searchActive,
+  searchInputRef,
+  layout,
+  sortDir,
+  draggingId,
+  dropTarget,
+  onSearchChange,
+  onSetLayout,
+  onToggleSort,
+  onOpenImport,
+  onExport,
+  onCreateGroup,
+  onCreateHost,
+  onGoToRoot,
+  onGoToGroup,
+  onOpenGroup,
+  onRenameGroup,
+  onConnectHost,
+  onDuplicateHost,
+  onEditHost,
+  onExportItem,
+  onDeleteItem,
+  onBeginDrag,
+}: InventoryViewProps) {
+  return (
+    <section className="mt-5 flex min-h-0 flex-1 flex-col gap-4 motion-safe:animate-panel-rise">
+      <div className="flex flex-wrap md:flex-nowrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="m-0 flex items-center gap-2 font-(family-name:--font-brand) text-[clamp(1.5rem,3.5vw,1.9rem)] leading-tight font-bold tracking-[-0.035em] text-ink">
+            {currentGroup ? (
+              <>
+                <IconFolder
+                  className="shrink-0 text-fox"
+                  size={26}
+                  stroke={1.6}
+                  aria-hidden
+                />
+                <span>{currentGroup.name}</span>
+              </>
+            ) : (
+              <>
+                <IconFolders
+                  className="shrink-0 text-fox"
+                  size={26}
+                  stroke={1.6}
+                  aria-hidden
+                />
+                <span>Connections</span>
+              </>
+            )}
+          </h1>
+          <p className="mt-1.5 mb-0 max-w-xl text-[0.9rem] leading-snug text-ink-muted">
+            {currentGroup
+              ? "Double-click to open or connect. Use the grip handle to drag onto a group or breadcrumb."
+              : "Local data on this device. Use the grip to move items · double-click to open or connect."}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          <div
+            className="inline-flex items-center gap-1.5 [&+&]:ml-0.5 [&+&]:border-l [&+&]:border-line [&+&]:pl-2.5"
+            role="group"
+            aria-label="Transfer"
+          >
+            <Button
+              type="button"
+              variant="outline"
+              className="h-[var(--control-h)] bg-surface/70 backdrop-blur-[var(--blur-sm)]"
+              title={
+                currentGroup
+                  ? `Import into “${currentGroup.name}”`
+                  : "Import into All"
+              }
+              onClick={onOpenImport}
+            >
+              <IconFileImport {...iconProps} aria-hidden />
+              <span>Import</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-[var(--control-h)] bg-surface/70 backdrop-blur-[var(--blur-sm)]"
+              title={
+                currentGroup
+                  ? `Export “${currentGroup.name}”`
+                  : "Export all connections"
+              }
+              onClick={onExport}
+            >
+              <IconFileExport {...iconProps} aria-hidden />
+              <span>Export</span>
+            </Button>
+          </div>
+          <div
+            className="inline-flex items-center gap-1.5 [&+&]:ml-0.5 [&+&]:border-l [&+&]:border-line [&+&]:pl-2.5"
+            role="group"
+            aria-label="Create"
+          >
+            <Button
+              type="button"
+              variant="outline"
+              className="h-[var(--control-h)] bg-surface backdrop-blur-[var(--blur-sm)]"
+              onClick={onCreateGroup}
+            >
+              <IconFolderPlus {...iconProps} aria-hidden />
+              <span>New group</span>
+            </Button>
+            <Button
+              type="button"
+              className="h-[var(--control-h)]"
+              onClick={onCreateHost}
+            >
+              <IconServerSpark {...iconProps} aria-hidden />
+              <span>New host</span>
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <nav
+        className="inline-flex w-fit flex-wrap items-center gap-0.5 rounded-sm border border-line/70 bg-surface/60 px-1.5 py-0.5 text-[0.8125rem] backdrop-blur-[var(--blur-sm)]"
+        aria-label="Group path"
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className={cn(
+            "h-auto rounded-xs px-1.5 py-1 font-semibold shadow-none",
+            breadcrumbs.length === 0
+              ? "text-fox hover:bg-transparent hover:text-fox"
+              : "text-ink-muted hover:bg-foreground/5 hover:text-ink",
+            dropTarget?.kind === "crumb" &&
+              dropTarget.id === null &&
+              "bg-fox/12 text-fox outline outline-dashed outline-fox/50 hover:bg-fox/12 hover:text-fox",
+          )}
+          data-fox-drop="root"
+          data-fox-drop-kind="crumb"
+          onClick={onGoToRoot}
+          title="Drop here to move to All"
+        >
+          All
+        </Button>
+        {breadcrumbs.map((crumb, index) => (
+          <span key={crumb.id} className="inline-flex items-center gap-0.5">
+            <IconChevronRight
+              className="shrink-0 text-ink-muted opacity-55"
+              size={14}
+              stroke={1.75}
+              aria-hidden
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={cn(
+                "h-auto rounded-xs px-1.5 py-1 font-semibold shadow-none",
+                index === breadcrumbs.length - 1
+                  ? "text-fox hover:bg-transparent hover:text-fox"
+                  : "text-ink-muted hover:bg-foreground/5 hover:text-ink",
+                dropTarget?.kind === "crumb" &&
+                  dropTarget.id === crumb.id &&
+                  "bg-fox/12 text-fox outline outline-dashed outline-fox/50 hover:bg-fox/12 hover:text-fox",
+              )}
+              data-fox-drop={crumb.id}
+              data-fox-drop-kind="crumb"
+              onClick={() => onGoToGroup(crumb.id)}
+              title={`Drop here to move into “${crumb.name}”`}
+            >
+              {crumb.name}
+            </Button>
+          </span>
+        ))}
+      </nav>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <label
+          className="flex h-10 min-w-[min(100%,16rem)] flex-1 items-center gap-2 rounded-sm border border-line bg-[var(--field-bg)] px-2.5 focus-within:border-fox/45 focus-within:ring-[3px] focus-within:ring-[var(--ring)]"
+          htmlFor="inventory-search"
+        >
+          <IconSearch
+            size={16}
+            stroke={1.75}
+            aria-hidden
+            className="shrink-0 text-ink-muted"
+          />
+          <Input
+            ref={searchInputRef}
+            id="inventory-search"
+            type="search"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                if (searchQuery) onSearchChange("");
+                else e.currentTarget.blur();
+              }
+            }}
+            placeholder="Search groups and hosts…"
+            autoComplete="off"
+            className="h-auto min-w-0 flex-1 border-0 bg-transparent px-0 py-0 shadow-none focus-visible:border-0 focus-visible:ring-0"
+          />
+          {!searchQuery ? (
+            <kbd
+              className="pointer-events-none hidden shrink-0 rounded-[0.35rem] border border-line bg-background/80 px-1.5 py-0.5 font-mono text-[0.65rem] font-semibold tracking-wide text-foreground/75 sm:inline"
+              aria-hidden
+            >
+              {typeof navigator !== "undefined" &&
+              /mac|iphone|ipad|ipod/i.test(navigator.platform)
+                ? "⌘F"
+                : "Ctrl F"}
+            </kbd>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="size-7 shrink-0 text-ink-muted"
+              aria-label="Clear search"
+              onClick={() => onSearchChange("")}
+            >
+              <IconX size={14} stroke={2} aria-hidden />
+            </Button>
+          )}
+        </label>
+
+        <div
+          className="inline-flex items-center gap-0.5 rounded-sm border border-line bg-surface p-0.5"
+          role="group"
+          aria-label="Sort and layout"
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-8 gap-1 px-2.5"
+            onClick={onToggleSort}
+            title={
+              sortDir === "asc"
+                ? "Sorted A–Z. Click for Z–A"
+                : "Sorted Z–A. Click for A–Z"
+            }
+            aria-label={sortDir === "asc" ? "Sort A to Z" : "Sort Z to A"}
+          >
+            {sortDir === "asc" ? (
+              <IconSortAscendingLetters size={16} stroke={1.75} aria-hidden />
+            ) : (
+              <IconSortDescendingLetters size={16} stroke={1.75} aria-hidden />
+            )}
+            <span>{sortDir === "asc" ? "A–Z" : "Z–A"}</span>
+          </Button>
+          <span className="mx-0.5 h-4 w-px bg-line" aria-hidden />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className={layout === "list" ? "size-8 bg-fox/12 text-fox" : "size-8"}
+            aria-pressed={layout === "list"}
+            title="List view"
+            aria-label="List view"
+            onClick={() => onSetLayout("list")}
+          >
+            <IconLayoutList size={16} stroke={1.75} aria-hidden />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className={layout === "grid" ? "size-8 bg-fox/12 text-fox" : "size-8"}
+            aria-pressed={layout === "grid"}
+            title="Grid view"
+            aria-label="Grid view"
+            onClick={() => onSetLayout("grid")}
+          >
+            <IconLayoutGrid size={16} stroke={1.75} aria-hidden />
+          </Button>
+        </div>
+      </div>
+
+      <div
+        className={cn(
+          "min-h-0 flex-1 overflow-auto [scrollbar-width:thin]",
+          !hasAnyChildren || !hasVisibleItems
+            ? "flex flex-col"
+            : layout === "grid"
+              ? "grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2 content-start"
+              : "flex flex-col gap-1",
+          draggingId && "select-none",
+        )}
+        role="list"
+      >
+        {!hasAnyChildren ? (
+          <div className="flex min-h-full flex-1 flex-col items-center justify-center gap-2 px-4 py-12 text-center">
+            <span
+              className="grid size-12 place-items-center rounded-full bg-fox/10 text-fox"
+              aria-hidden
+            >
+              <IconFolders size={24} stroke={1.5} />
+            </span>
+            <p className="m-0 text-base font-bold text-ink">No connections yet</p>
+            <p className="m-0 text-xs text-ink-muted">
+              Add a new group or host to get started.
+            </p>
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-[var(--control-h)] bg-surface backdrop-blur-[var(--blur-sm)]"
+                onClick={onCreateGroup}
+              >
+                <IconFolderPlus {...iconProps} aria-hidden />
+                <span>New group</span>
+              </Button>
+              <Button
+                type="button"
+                className="h-[var(--control-h)]"
+                onClick={onCreateHost}
+              >
+                <IconServerSpark {...iconProps} aria-hidden />
+                <span>New host</span>
+              </Button>
+            </div>
+          </div>
+        ) : !hasVisibleItems ? (
+          <div className="flex min-h-full flex-1 flex-col items-center justify-center gap-2 px-4 py-12 text-center">
+            <span
+              className="grid size-12 place-items-center rounded-full bg-fox/10 text-fox"
+              aria-hidden
+            >
+              <IconSearch size={24} stroke={1.5} />
+            </span>
+            <p className="m-0 text-base font-bold text-ink">No matches</p>
+            <p className="m-0 text-xs text-ink-muted">
+              Try a different search for “{searchQuery.trim()}”.
+            </p>
+          </div>
+        ) : null}
+
+        {groups.map((group) => (
+          <GroupCard
+            key={group.id}
+            group={group}
+            layout={layout}
+            location={
+              searchActive
+                ? relativeLocationLabel(items, group, currentGroupId)
+                : null
+            }
+            isDragging={draggingId === group.id}
+            isDropTarget={dropTarget?.kind === "group" && dropTarget.id === group.id}
+            onOpen={onOpenGroup}
+            onRename={onRenameGroup}
+            onExport={onExportItem}
+            onDelete={onDeleteItem}
+            onBeginDrag={onBeginDrag}
+          />
+        ))}
+
+        {hosts.map((host) => (
+          <HostCard
+            key={host.id}
+            host={host}
+            layout={layout}
+            location={
+              searchActive
+                ? relativeLocationLabel(items, host, currentGroupId)
+                : null
+            }
+            isDragging={draggingId === host.id}
+            onConnect={onConnectHost}
+            onDuplicate={onDuplicateHost}
+            onEdit={onEditHost}
+            onExport={onExportItem}
+            onDelete={onDeleteItem}
+            onBeginDrag={onBeginDrag}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}

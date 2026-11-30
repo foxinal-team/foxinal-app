@@ -67,6 +67,52 @@ export function buildExportPayload(
   };
 }
 
+/**
+ * Builds an export payload for a single inventory item:
+ * - For a host, exports just that host with `parentId: null`.
+ * - For a group, exports the group itself (with `parentId: null`) plus all of
+ *   its descendants so importing it elsewhere preserves the folder wrapper.
+ */
+export function buildItemExportPayload(
+  items: InventoryItem[],
+  itemId: string,
+): FoxinalExport {
+  const target = findItem(items, itemId);
+  if (!target) {
+    return {
+      format: EXPORT_FORMAT,
+      version: EXPORT_VERSION,
+      exportedAt: Date.now(),
+      scope: "group",
+      items: [],
+    };
+  }
+
+  if (target.kind === "host") {
+    return {
+      format: EXPORT_FORMAT,
+      version: EXPORT_VERSION,
+      exportedAt: Date.now(),
+      scope: "group",
+      groupName: target.name,
+      items: [{ ...target, parentId: null }],
+    };
+  }
+
+  const descendants = items.filter((item) =>
+    isDescendantOf(items, item, target.id),
+  );
+
+  return {
+    format: EXPORT_FORMAT,
+    version: EXPORT_VERSION,
+    exportedAt: Date.now(),
+    scope: "group",
+    groupName: target.name,
+    items: [{ ...target, parentId: null }, ...descendants],
+  };
+}
+
 export function exportFilename(
   scopeParentId: string | null,
   groupName?: string,

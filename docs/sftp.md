@@ -55,7 +55,7 @@ Foxinal features a dual-pane file manager supporting side-by-side local filesyst
 
 ---
 
-## Backend Commands Reference (`src-tauri/src/sftp.rs`)
+## Backend Commands Reference (`src-tauri/src/sftp/`)
 
 | Command | Description |
 |---|---|
@@ -81,7 +81,7 @@ Foxinal features a dual-pane file manager supporting side-by-side local filesyst
 | `sftp_set_permissions` | Set remote file/directory permissions mode with optional recursive flag |
 | `sftp_set_ownership` | Modify remote file owner and group (`chown`) |
 | `sftp_sudo_exec` | Execute elevated remote commands using `sudo -S` over an SSH channel |
-| `transfer_entries` | Execute batch file transfers with progress reporting |
+| `transfer_entries` | Execute batch file transfers with progress reporting and optional `sudo -S` elevation on source/destination |
 | `cancel_sftp_transfer` | Cancel ongoing transfer task |
 
 ---

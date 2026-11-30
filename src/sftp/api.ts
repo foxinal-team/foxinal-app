@@ -326,6 +326,10 @@ export async function transferEntries(input: {
   destDir: string;
   entryName: string;
   entrySize?: number | null;
+  sourceSudo?: boolean;
+  sourceSudoPassword?: string;
+  destSudo?: boolean;
+  destSudoPassword?: string;
 }): Promise<TransferResult> {
   return invoke<TransferResult>("transfer_entries", {
     transferId: input.transferId,
@@ -338,6 +342,10 @@ export async function transferEntries(input: {
     destDir: input.destDir,
     entryName: input.entryName,
     entrySize: input.entrySize ?? null,
+    sourceSudo: input.sourceSudo ?? null,
+    sourceSudoPassword: input.sourceSudoPassword ?? null,
+    destSudo: input.destSudo ?? null,
+    destSudoPassword: input.destSudoPassword ?? null,
   });
 }
 
@@ -361,6 +369,12 @@ export function isTransferCancelledMessage(message: string): boolean {
   return (
     message === TRANSFER_CANCELLED_MESSAGE ||
     message.includes(TRANSFER_CANCELLED_MESSAGE)
+  );
+}
+
+export function isPermissionDeniedMessage(message: string): boolean {
+  return /permission denied|operation not permitted|eacces|eperm|sudo authentication failed|password is required/i.test(
+    message,
   );
 }
 

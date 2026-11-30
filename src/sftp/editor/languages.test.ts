@@ -3,7 +3,7 @@ import {
   detectLanguageByFileName,
   getLanguageExtension,
   SUPPORTED_LANGUAGES,
-} from "./languages";
+} from "@/sftp/editor/languages";
 
 describe("editor languages", () => {
   it("detects language by filename and extension", () => {

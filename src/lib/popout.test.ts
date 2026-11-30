@@ -22,12 +22,12 @@ describe("Popout Window Utilities (Multi-Window Subsystem)", () => {
   describe("buildPopoutUrl & parsePopoutParams", () => {
     it("builds popout URL for terminal session with query parameters", () => {
       const url = buildPopoutUrl("tab-123", "terminal");
-      expect(url).toBe("index.html?popout=true&tabId=tab-123&kind=terminal");
+      expect(url).toBe("/?popout=true&tabId=tab-123&kind=terminal");
     });
 
     it("builds popout URL for SFTP session", () => {
       const url = buildPopoutUrl("tab-456", "sftp");
-      expect(url).toBe("index.html?popout=true&tabId=tab-456&kind=sftp");
+      expect(url).toBe("/?popout=true&tabId=tab-456&kind=sftp");
     });
 
     it("parses popout query parameters accurately", () => {
@@ -92,7 +92,7 @@ describe("Popout Window Utilities (Multi-Window Subsystem)", () => {
       expect(invoke).toHaveBeenCalledWith("open_detached_window", {
         label: `popout-${tab.id}`,
         title: "Production DB — Foxinal",
-        url: `index.html?popout=true&tabId=${tab.id}&kind=terminal`,
+        url: `/?popout=true&tabId=${tab.id}&kind=terminal`,
       });
 
       // INVARIANT: Tab data must be saved to storage before window opens

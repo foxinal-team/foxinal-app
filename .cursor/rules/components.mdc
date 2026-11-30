@@ -1,0 +1,48 @@
+---
+description: Folder-per-component placement, reuse shared UI, size limits
+globs: src/app/**/*.tsx,src/components/**/*.tsx,!src/components/ui/**,!src/app/**/page.tsx,!src/app/**/layout.tsx,!src/app/**/not-found.tsx,!src/app/**/error.tsx
+alwaysApply: false
+---
+
+# Components
+
+## Reuse before redesign (mandatory)
+
+Before writing new markup for a view/feature:
+
+1. **Search** `src/components/`, `src/components/ui/`, `src/app/_components/`, and nearby `_components/` for an existing piece that already does the job (button, field, card, dialog, empty state, header, …).
+2. **Reuse** that component as-is when it fits.
+3. **Extend** it with optional props / variants / slots when the view needs a small difference — do **not** copy-paste and redesign a parallel version.
+4. **Extract** only when the same UI appears (or will appear) in 2+ places and no shared component exists yet.
+
+### Don't
+
+- Rebuild buttons, inputs, cards, headers, dialogs, or layout chrome from scratch while a shared/UI component already exists.
+- Hand-roll primitives that shadcn/Radix (`src/components/ui/*`) already covers.
+
+### Do
+
+- Prefer composition: view = shared building blocks + thin orchestrator glue.
+- Add props for labels, icons, density, `className`, children/slots, and optional sections.
+
+## Folder-per-component
+
+- Every component: `<name>/index.tsx` (never flat `_components/foo.tsx`).
+- Private children: `<name>/_components/<child>/index.tsx`.
+- Named export `export function ComponentName()` — no default (except Next route files).
+- Colocated tests: `<name>.test.tsx` next to `index.tsx`.
+
+## Size & responsibility
+
+- One job per component. Prefer extract over grow.
+- Soft cap ≈ **150 lines** for UI components; split earlier if it mixes state + layout + modal.
+- shadcn `ui/*` primitives may stay flat and CLI-compatible.
+
+## Placement
+
+| Scope | Path |
+|-------|------|
+| Single-route / app shell | `src/app/_components/<name>/index.tsx` |
+| Shared across 2+ views | `src/components/<name>/index.tsx` |
+| Private subcomponents | `<parent>/_components/<child>/index.tsx` |
+| shadcn primitives | `src/components/ui/*` (flat) |

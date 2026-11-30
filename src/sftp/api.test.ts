@@ -17,6 +17,7 @@ import {
   fsSetPermissions,
   fsWriteTextFile,
   invokeErrorMessage,
+  isPermissionDeniedMessage,
   isTransferCancelledMessage,
   joinLocal,
   joinRemote,
@@ -166,6 +167,12 @@ describe("sftp api and path utilities", () => {
       expect(isTransferCancelledMessage("Transfer cancelled.")).toBe(true);
       expect(isTransferCancelledMessage("Failed: Transfer cancelled.")).toBe(true);
       expect(isTransferCancelledMessage("Connection reset")).toBe(false);
+    });
+
+    it("identifies permission denied and sudo auth errors", () => {
+      expect(isPermissionDeniedMessage("Failed to create remote file: Permission denied")).toBe(true);
+      expect(isPermissionDeniedMessage("Sudo authentication failed: Incorrect password.")).toBe(true);
+      expect(isPermissionDeniedMessage("Connection reset")).toBe(false);
     });
   });
 
