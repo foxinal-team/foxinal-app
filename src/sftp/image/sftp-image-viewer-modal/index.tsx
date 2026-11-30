@@ -117,7 +117,7 @@ export function SftpImageViewerModal({
                   const img = e.currentTarget;
                   setDimensions({ width: img.naturalWidth, height: img.naturalHeight });
                 }}
-                className="max-h-[58vh] max-w-full object-contain select-none rounded-[var(--radius-xs)] shadow-(--shadow-sm) transition-all"
+                className="max-h-[58vh] max-w-full object-contain select-none rounded-[var(--radius-xs)] shadow-(--shadow-sm) transition-transform duration-150 ease-[var(--ease-fox)]"
               />
             </div>
           </div>

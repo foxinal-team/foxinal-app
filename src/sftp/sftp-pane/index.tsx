@@ -100,6 +100,7 @@ type SftpPaneProps = {
   onConnectHost: (host: HostItem) => Promise<void>;
   connectStatus: PaneConnectStatus;
   onConnectReady: () => void;
+  onCancelConnect?: () => void;
   showHidden: boolean;
   onToggleHidden: () => void;
   refreshKey: number;
@@ -123,6 +124,7 @@ export function SftpPane({
   onConnectHost,
   connectStatus,
   onConnectReady,
+  onCancelConnect,
   showHidden,
   onToggleHidden,
   refreshKey,
@@ -627,7 +629,16 @@ export function SftpPane({
               <IconServer {...iconSm} aria-hidden />
             )}
             <span className="flex min-w-0 flex-1 flex-col">
-              <strong className="truncate text-[0.8rem] font-bold">{title}</strong>
+              <strong className="flex items-center gap-1.5 truncate text-[0.8rem] font-bold">
+                <span className="truncate">{title}</span>
+                {connection.kind === "remote" && !connectStatus ? (
+                  <span
+                    className="size-1.5 shrink-0 rounded-full bg-emerald-500"
+                    title="Connected remote host"
+                    aria-hidden
+                  />
+                ) : null}
+              </strong>
               <em className="truncate text-[0.7rem] not-italic text-ink-muted">
                 {subtitle}
               </em>
@@ -826,6 +837,8 @@ export function SftpPane({
             title={overlayTitle}
             hostLabel={overlayHost.name || hostSummary(overlayHost)}
             meta={hostSummary(overlayHost)}
+            onDismiss={onCancelConnect}
+            dismissLabel="Cancel"
           />
         ) : null}
 
@@ -835,9 +848,23 @@ export function SftpPane({
             role="status"
             aria-live="polite"
           >
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-solid/94 px-3 py-1.5 text-xs font-bold text-ink-muted shadow-(--shadow-sm)">
-              <Spinner size={16} className="text-fox" />
+            <span className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-line bg-surface-solid/94 py-1 pr-1.5 pl-3 text-xs font-bold text-ink-muted shadow-(--shadow-sm)">
+              <Spinner size={15} className="text-fox" />
               <span>Loading…</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="size-5 rounded-full text-ink-muted hover:bg-surface-hover hover:text-ink"
+                aria-label="Cancel loading"
+                title="Cancel loading"
+                onClick={() => {
+                  listGenRef.current += 1;
+                  setLoading(false);
+                }}
+              >
+                <IconX size={12} stroke={2} aria-hidden />
+              </Button>
             </span>
           </div>
         ) : null}
@@ -866,9 +893,9 @@ export function SftpPane({
             <div
               ref={listScrollRef}
               className={cn(
-                "min-h-0 flex-1 overflow-auto p-1.5 [scrollbar-width:thin]",
+                "min-h-0 flex-1 overflow-auto p-1.5 [scrollbar-width:thin] transition-opacity duration-150",
                 showOverlay && "invisible",
-                loading && !showOverlay && "pointer-events-none"
+                loading && !showOverlay && "pointer-events-none opacity-65"
               )}
               role="list"
               onScroll={(e) => {

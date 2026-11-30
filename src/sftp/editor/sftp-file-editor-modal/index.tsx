@@ -75,7 +75,7 @@ function getFileIcon(name: string) {
     lower.startsWith(".bash") ||
     lower.startsWith(".zsh")
   ) {
-    return <IconTerminal2 size={15} className="text-emerald-400" />;
+    return <IconTerminal2 size={15} className="text-emerald-600 dark:text-emerald-400" />;
   }
   if (
     lower === "dockerfile" ||
@@ -91,7 +91,7 @@ function getFileIcon(name: string) {
     lower.includes("nginx") ||
     lower.endsWith(".cfg")
   ) {
-    return <IconSettings size={15} className="text-amber-400" />;
+    return <IconSettings size={15} className="text-amber-600 dark:text-amber-400" />;
   }
   if (
     lower.endsWith(".json") ||
@@ -454,7 +454,7 @@ export function SftpFileEditorModal({
                   type="button"
                   size="sm"
                   className={cn(
-                    "h-7 gap-1.5 px-3 text-[0.75rem] font-bold text-white shadow-xs transition-all",
+                    "h-7 gap-1.5 px-3 text-[0.75rem] font-bold text-white shadow-xs transition-[color,background-color,box-shadow] duration-150 ease-[var(--ease-fox)]",
                     isDirty
                       ? "bg-fox hover:bg-fox-deep shadow-fox/25 hover:shadow-fox/40"
                       : "bg-surface border border-line text-ink-muted hover:text-ink hover:bg-foreground/5",

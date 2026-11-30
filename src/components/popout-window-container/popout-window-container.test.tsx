@@ -63,7 +63,6 @@ describe("PopoutWindowContainer component", () => {
 
     expect(screen.getByText("DB Primary")).toBeInTheDocument();
     expect(screen.getByText("postgres@10.0.0.1")).toBeInTheDocument();
-    expect(screen.getByText("Detached Window")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Attach Back" })).toBeInTheDocument();
   });
 
@@ -90,10 +89,11 @@ describe("PopoutWindowContainer component", () => {
 
     render(<PopoutWindowContainer tabId={tab.id} />);
 
-    const splitHorizBtn = screen.getByTitle("Split Horizontal (Stacked)");
+    const splitHorizBtn = screen.getByRole("button", { name: "Split H" });
     await user.click(splitHorizBtn);
+    await user.keyboard("{Escape}");
 
-    const splitVertBtn = screen.getByTitle("Split Vertical (Side-by-side)");
+    const splitVertBtn = screen.getByRole("button", { name: "Split V" });
     await user.click(splitVertBtn);
   });
 });

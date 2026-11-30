@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
+import { toast } from "sonner";
 import { spawn, type IPty } from "tauri-pty";
 import {
   IconChevronLeft,
@@ -17,6 +19,16 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import { ConnectionOverlay } from "@/components/connection-overlay";
+import { HostHealthBadge } from "@/components/terminal-view/host-health-badge";
+import {
+  createTerminalLinkProvider,
+  isLinkModifierPressed,
+} from "@/components/terminal-view/link-provider";
+import { attachOutputHighlighter } from "@/components/terminal-view/output-highlighter";
+import {
+  createOutputTriggerProcessor,
+  playTriggerBeep,
+} from "@/components/terminal-view/output-triggers";
 import {
   TerminalSearchBar,
   type SearchOptions,
@@ -24,9 +36,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { hostSummary } from "@/inventory/types";
 import type { TerminalSession } from "@/lib/sessions";
+import { isApplePlatform, matchTerminalShortcut } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import {
+  loadOutputRules,
+  subscribeOutputRules,
+} from "@/settings/outputRules";
+import {
   fontFamilyForId,
+  isHostHealthEnabled,
   resolveScrollback,
   resolveTerminalTheme,
   type TerminalPrefs,
@@ -50,6 +68,7 @@ type TerminalViewProps = {
   /** Stable tab / pane id — keeps each PTY instance independent across remounts. */
   sessionId: string;
   active?: boolean;
+  isDetached?: boolean;
   isFocusedPane?: boolean;
   onFocusPane?: () => void;
   isSplitView?: boolean;
@@ -63,6 +82,7 @@ type TerminalViewProps = {
   onSplitVertical?: () => void;
   onSplitHorizontal?: () => void;
   onCloseSession?: () => void;
+  onOpenFile?: (rawPath: string) => void;
   terminalPrefs: TerminalPrefs;
   appTheme: string;
 };
@@ -192,6 +212,7 @@ export function TerminalView({
   session,
   sessionId,
   active = true,
+  isDetached = false,
   isFocusedPane = true,
   onFocusPane,
   isSplitView = false,
@@ -205,6 +226,7 @@ export function TerminalView({
   onSplitVertical,
   onSplitHorizontal,
   onCloseSession,
+  onOpenFile,
   terminalPrefs,
   appTheme,
 }: TerminalViewProps) {
@@ -215,8 +237,17 @@ export function TerminalView({
   const termRef = useRef<Terminal | null>(null);
   const prefsRef = useRef(terminalPrefs);
   const appThemeRef = useRef(appTheme);
+  const onOpenFileRef = useRef(onOpenFile);
+  const outputRulesRef = useRef(loadOutputRules());
   prefsRef.current = terminalPrefs;
   appThemeRef.current = appTheme;
+  onOpenFileRef.current = onOpenFile;
+
+  useEffect(() => {
+    return subscribeOutputRules((rules) => {
+      outputRulesRef.current = rules;
+    });
+  }, []);
   const [attempt, setAttempt] = useState(0);
   const [phase, setPhase] = useState<ConnPhase>(
     session.kind === "local" ? "ready" : "connecting",
@@ -357,6 +388,16 @@ export function TerminalView({
 
         if (disposed || !hostEl) return;
 
+        const handleOpenTerminalUrl = (url: string) => {
+          void openUrl(url).catch(() => {
+            toast.error("Could not open link in browser.");
+          });
+        };
+
+        const handleOpenTerminalFile = (filePath: string) => {
+          onOpenFileRef.current?.(filePath);
+        };
+
         const prefs = prefsRef.current;
         term = new Terminal({
           cursorBlink: true,
@@ -365,12 +406,53 @@ export function TerminalView({
           scrollback: resolveScrollback(prefs.scrollback),
           theme: resolveTerminalTheme(prefs.theme, appThemeRef.current),
           allowProposedApi: true,
+          linkHandler: {
+            activate(event, text) {
+              if (!isLinkModifierPressed(event)) return;
+              if (/^https?:\/\//i.test(text)) {
+                handleOpenTerminalUrl(text);
+              } else if (text.startsWith("file://")) {
+                handleOpenTerminalFile(text.slice("file://".length));
+              } else {
+                handleOpenTerminalFile(text);
+              }
+            },
+          },
         });
 
         fitAddon = new FitAddon();
         searchAddon = new SearchAddon();
         term.loadAddon(fitAddon);
         term.loadAddon(searchAddon);
+        disposables.push(
+          term.registerLinkProvider(
+            createTerminalLinkProvider(term, {
+              onOpenUrl: handleOpenTerminalUrl,
+              onOpenFile: handleOpenTerminalFile,
+            }),
+          ),
+        );
+        disposables.push(
+          attachOutputHighlighter(term, () => outputRulesRef.current),
+        );
+
+        const triggerProcessor = createOutputTriggerProcessor({
+          getRules: () => outputRulesRef.current,
+          isNormalBuffer: () => term?.buffer.active.type === "normal",
+          onToast: (rule, matchedLine) => {
+            const snippet =
+              matchedLine.length > 90
+                ? `${matchedLine.slice(0, 87)}…`
+                : matchedLine;
+            toast.info(`Trigger: ${rule.name}`, { description: snippet });
+          },
+          onBeep: playTriggerBeep,
+          onSendText: (text) => {
+            if (!disposed && pty) {
+              pty.write(text.replace(/\\n/g, "\r").replace(/\r?\n/g, "\r"));
+            }
+          },
+        });
 
         searchAddon.onDidChangeResults?.((e: { resultIndex: number; resultCount: number }) => {
           if (e.resultIndex !== undefined && e.resultCount !== undefined) {
@@ -464,6 +546,11 @@ export function TerminalView({
             return false;
           }
 
+          // Cross-platform tab/pane shortcuts
+          if (matchTerminalShortcut(ev, isApplePlatform())) {
+            return false;
+          }
+
           // Search buffer (⌘F / Ctrl+F)
           if ((ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey && key === "f") {
             handleOpenSearch();
@@ -500,10 +587,12 @@ export function TerminalView({
         disposables.push(
           pty.onData((data) => {
             term?.write(data);
+            const textChunk = decodePtyChunk(data);
+            triggerProcessor.pushChunk(textChunk);
 
             if (!isSsh) return;
 
-            outputBuffer = (outputBuffer + decodePtyChunk(data)).slice(
+            outputBuffer = (outputBuffer + textChunk).slice(
               -CONNECT_LOG_MAX,
             );
 
@@ -741,6 +830,8 @@ export function TerminalView({
     setAttempt((n) => n + 1);
   }
 
+  const resolvedTheme = resolveTerminalTheme(terminalPrefs.theme, appTheme);
+
   const errorTitle = canReconnect ? "Disconnected" : "Connection failed";
   const isHostKeyError =
     !!error && /host key verification failed/i.test(error);
@@ -771,7 +862,7 @@ export function TerminalView({
   return (
     <section
       className={cn(
-        "flex w-full min-h-0 flex-1 flex-col relative",
+        "@container flex w-full min-h-0 flex-1 flex-col relative",
         isSplitView ? "p-2.5 gap-2" : "gap-[0.45rem]",
         !isSplitView &&
           active &&
@@ -788,36 +879,40 @@ export function TerminalView({
           isSplitView && "px-1",
         )}
       >
-        <div className="flex min-w-0 items-center gap-[0.55rem]">
-          <span
-            className={cn(
-              "grid shrink-0 place-items-center rounded-(--radius-sm) bg-fox/12 text-fox",
-              isSplitView ? "size-7" : "size-(--control-h)",
-            )}
-            aria-hidden
-          >
-            {session.kind === "local" ? (
-              <IconTerminal2 size={isSplitView ? 16 : 18} stroke={1.75} />
-            ) : (
-              <IconPlugConnected size={isSplitView ? 16 : 18} stroke={1.75} />
-            )}
-          </span>
-          <div className="min-w-0">
-            <p
+        {isDetached && !isSplitView ? (
+          <div className="min-w-0" />
+        ) : (
+          <div className="flex min-w-0 items-center gap-[0.55rem]">
+            <span
               className={cn(
-                "m-0 font-(family-name:--font-brand) font-bold tracking-tight text-ink",
-                isSplitView ? "text-[0.88rem]" : "text-[0.95rem]",
+                "grid shrink-0 place-items-center rounded-(--radius-sm) bg-fox/12 text-fox",
+                isSplitView ? "size-7" : "size-(--control-h)",
               )}
+              aria-hidden
             >
-              {title}
-            </p>
-            {!isSplitView && (
-              <p className="m-0 mt-px overflow-hidden text-ellipsis whitespace-nowrap text-xs text-ink-muted">
-                {subtitle}
+              {session.kind === "local" ? (
+                <IconTerminal2 size={isSplitView ? 16 : 18} stroke={1.75} />
+              ) : (
+                <IconPlugConnected size={isSplitView ? 16 : 18} stroke={1.75} />
+              )}
+            </span>
+            <div className="min-w-0">
+              <p
+                className={cn(
+                  "m-0 font-(family-name:--font-brand) font-bold tracking-tight text-ink",
+                  isSplitView ? "text-[0.88rem]" : "text-[0.95rem]",
+                )}
+              >
+                {title}
               </p>
-            )}
+              {!isSplitView && (
+                <p className="m-0 mt-px overflow-hidden text-ellipsis whitespace-nowrap text-xs text-ink-muted">
+                  {subtitle}
+                </p>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Full-screen pane switcher indicator */}
         {isMaximized && paneCount && paneCount > 1 ? (
@@ -853,6 +948,16 @@ export function TerminalView({
         ) : null}
 
         <div className="flex items-center gap-1">
+          {isHostHealthEnabled(terminalPrefs) ? (
+            <HostHealthBadge
+              sessionId={sessionId}
+              host={host}
+              label={title}
+              ready={phase === "ready"}
+              active={active}
+              compact={isSplitView}
+            />
+          ) : null}
           {onSplitVertical ? (
             <Button
               type="button"
@@ -915,18 +1020,18 @@ export function TerminalView({
             <IconSearch size={16} stroke={1.75} />
           </Button>
 
-          {onCloseSession ? (
+          {onCloseSession && (!isDetached || isSplitView) ? (
             <Button
               type="button"
-              variant={isSplitView ? "ghost" : "secondary"}
+              variant="ghost"
               size="sm"
               aria-label={`Close ${title}`}
               title={`Close ${title}`}
               onClick={onCloseSession}
               className={
                 isSplitView
-                  ? "size-7 p-0 text-ink-muted hover:bg-surface-hover hover:text-ink"
-                  : "h-7 px-2 text-xs"
+                  ? "size-7 p-0 text-ink-muted hover:bg-destructive/10 hover:text-destructive"
+                  : "h-7 gap-1 px-2 text-xs text-ink-muted hover:bg-destructive/10 hover:text-destructive"
               }
             >
               <IconX size={15} stroke={1.75} aria-hidden />
@@ -976,8 +1081,9 @@ export function TerminalView({
         ) : null}
 
         <div
+          style={{ backgroundColor: resolvedTheme.background }}
           className={cn(
-            "fox-xterm-host h-full min-h-0 flex-1 overflow-hidden rounded-md border border-line bg-surface-solid shadow-(--shadow-sm)",
+            "fox-xterm-host h-full min-h-0 flex-1 overflow-hidden rounded-md border border-line shadow-(--shadow-sm)",
             phase !== "ready" &&
               "pointer-events-none absolute inset-0 opacity-0",
           )}

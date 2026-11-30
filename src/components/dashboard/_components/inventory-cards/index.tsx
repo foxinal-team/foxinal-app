@@ -1,14 +1,25 @@
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import {
+  IconChevronRight,
   IconCopy,
   IconFileExport,
   IconFolder,
+  IconFolderOpen,
+  IconFolderShare,
   IconGripVertical,
   IconPencil,
+  IconPlugConnected,
   IconServer,
   IconTrash,
 } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import { hostSummary, type GroupItem, type HostItem } from "@/inventory/types";
 import type { InventoryLayout } from "@/inventory/viewPrefs";
 import { cn } from "@/lib/utils";
@@ -73,6 +84,14 @@ function InventoryCardShell({
           <span className="truncate text-[0.75rem] text-ink-muted">{subtitle}</span>
         ) : null}
       </span>
+      {dropKind === "group" ? (
+        <IconChevronRight
+          size={15}
+          stroke={1.75}
+          aria-hidden
+          className="shrink-0 text-ink-muted/70 opacity-0 transition-all duration-150 group-hover/card:translate-x-0.5 group-hover/card:opacity-100"
+        />
+      ) : null}
     </div>
   );
 
@@ -99,7 +118,7 @@ function InventoryCardShell({
   return (
     <div
       className={cn(
-        "group/card flex cursor-pointer rounded-md border border-line bg-surface shadow-(--shadow-sm) backdrop-blur-[var(--blur-sm)] transition-[border-color,background-color,box-shadow] hover:border-fox/35 hover:bg-surface/90",
+        "group/card flex cursor-pointer select-none rounded-md border border-line bg-surface shadow-(--shadow-sm) backdrop-blur-[var(--blur-sm)] transition-[border-color,background-color,box-shadow,transform] duration-150 ease-[var(--ease-fox)] hover:-translate-y-px hover:border-fox/35 hover:bg-surface/90 active:scale-[0.99]",
         isGrid ? "flex-col items-stretch p-2" : "items-center gap-0.5 p-1",
         isDragging && "opacity-45",
         isDropTarget && "border-fox/50 bg-fox/8 outline outline-dashed outline-fox/40",
@@ -121,7 +140,9 @@ function InventoryCardShell({
             onDoubleClick={(e) => e.stopPropagation()}
           >
             {dragHandle}
-            <div className="flex shrink-0 items-center gap-0.5">{actions}</div>
+            <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 group-focus-within/card:opacity-100 focus-within:opacity-100">
+              {actions}
+            </div>
           </div>
           {body}
         </>
@@ -130,7 +151,7 @@ function InventoryCardShell({
           {dragHandle}
           {body}
           <div
-            className="flex shrink-0 items-center gap-0.5"
+            className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 group-focus-within/card:opacity-100 focus-within:opacity-100"
             data-fox-card-action=""
             onDoubleClick={(e) => e.stopPropagation()}
           >
@@ -170,61 +191,89 @@ export function GroupCard({
   const btnSize = layout === "grid" ? "size-7" : "size-8";
 
   return (
-    <InventoryCardShell
-      layout={layout}
-      isDragging={isDragging}
-      isDropTarget={isDropTarget}
-      dropId={group.id}
-      dropKind="group"
-      title="Double-click to open group"
-      itemName={group.name}
-      badgeLabel="Group"
-      subtitle={location}
-      icon={<IconFolder {...typeIcon} />}
-      iconBgClass="bg-leaf/12 text-[var(--leaf)]"
-      onDoubleClick={() => onOpen(group.id)}
-      onBeginDrag={(e) => onBeginDrag(e, group.id)}
-      actions={
-        <>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className={btnSize}
-            aria-label={`Rename ${group.name}`}
-            title="Rename"
-            onClick={() => onRename(group)}
-          >
-            <IconPencil {...actionIcon} aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className={btnSize}
-            aria-label={`Export ${group.name}`}
-            title="Export folder"
-            onClick={() => onExport(group)}
-          >
-            <IconFileExport {...actionIcon} aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className={cn(
-              btnSize,
-              "text-destructive hover:bg-destructive/10 hover:text-destructive",
-            )}
-            aria-label={`Delete ${group.name}`}
-            title="Delete"
-            onClick={() => onDelete(group)}
-          >
-            <IconTrash {...actionIcon} aria-hidden />
-          </Button>
-        </>
-      }
-    />
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div>
+          <InventoryCardShell
+            layout={layout}
+            isDragging={isDragging}
+            isDropTarget={isDropTarget}
+            dropId={group.id}
+            dropKind="group"
+            title="Double-click to open group"
+            itemName={group.name}
+            badgeLabel="Group"
+            subtitle={location}
+            icon={<IconFolder {...typeIcon} />}
+            iconBgClass="bg-leaf/12 text-[var(--leaf)]"
+            onDoubleClick={() => onOpen(group.id)}
+            onBeginDrag={(e) => onBeginDrag(e, group.id)}
+            actions={
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className={btnSize}
+                  aria-label={`Rename ${group.name}`}
+                  title="Rename"
+                  onClick={() => onRename(group)}
+                >
+                  <IconPencil {...actionIcon} aria-hidden />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className={btnSize}
+                  aria-label={`Export ${group.name}`}
+                  title="Export folder"
+                  onClick={() => onExport(group)}
+                >
+                  <IconFileExport {...actionIcon} aria-hidden />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className={cn(
+                    btnSize,
+                    "text-destructive hover:bg-destructive/10 hover:text-destructive",
+                  )}
+                  aria-label={`Delete ${group.name}`}
+                  title="Delete"
+                  onClick={() => onDelete(group)}
+                >
+                  <IconTrash {...actionIcon} aria-hidden />
+                </Button>
+              </>
+            }
+          />
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="w-48">
+        <ContextMenuItem onSelect={() => onOpen(group.id)}>
+          <IconFolderOpen size={15} stroke={1.75} aria-hidden />
+          Open folder
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={() => onRename(group)}>
+          <IconPencil size={15} stroke={1.75} aria-hidden />
+          Rename
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={() => onExport(group)}>
+          <IconFileExport size={15} stroke={1.75} aria-hidden />
+          Export folder
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem
+          variant="destructive"
+          onSelect={() => onDelete(group)}
+        >
+          <IconTrash size={15} stroke={1.75} aria-hidden />
+          Delete
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 
@@ -234,6 +283,7 @@ type HostCardProps = {
   location: string | null;
   isDragging: boolean;
   onConnect: (host: HostItem) => void;
+  onOpenSftp: (host: HostItem) => void;
   onDuplicate: (host: HostItem) => void;
   onEdit: (host: HostItem) => void;
   onExport: (host: HostItem) => void;
@@ -247,6 +297,7 @@ export function HostCard({
   location,
   isDragging,
   onConnect,
+  onOpenSftp,
   onDuplicate,
   onEdit,
   onExport,
@@ -257,68 +308,105 @@ export function HostCard({
   const meta = location ? `${location} · ${hostSummary(host)}` : hostSummary(host);
 
   return (
-    <InventoryCardShell
-      layout={layout}
-      isDragging={isDragging}
-      title="Double-click to connect"
-      itemName={host.name}
-      badgeLabel="Host"
-      subtitle={meta}
-      icon={<IconServer {...typeIcon} />}
-      iconBgClass="bg-fox/12 text-fox"
-      onDoubleClick={() => onConnect(host)}
-      onBeginDrag={(e) => onBeginDrag(e, host.id)}
-      actions={
-        <>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className={btnSize}
-            aria-label={`Duplicate ${host.name}`}
-            title="Duplicate"
-            onClick={() => onDuplicate(host)}
-          >
-            <IconCopy {...actionIcon} aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className={btnSize}
-            aria-label={`Edit ${host.name}`}
-            title="Edit"
-            onClick={() => onEdit(host)}
-          >
-            <IconPencil {...actionIcon} aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className={btnSize}
-            aria-label={`Export ${host.name}`}
-            title="Export host"
-            onClick={() => onExport(host)}
-          >
-            <IconFileExport {...actionIcon} aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className={cn(
-              btnSize,
-              "text-destructive hover:bg-destructive/10 hover:text-destructive",
-            )}
-            aria-label={`Delete ${host.name}`}
-            title="Delete"
-            onClick={() => onDelete(host)}
-          >
-            <IconTrash {...actionIcon} aria-hidden />
-          </Button>
-        </>
-      }
-    />
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div>
+          <InventoryCardShell
+            layout={layout}
+            isDragging={isDragging}
+            title="Double-click to connect"
+            itemName={host.name}
+            badgeLabel="Host"
+            subtitle={meta}
+            icon={<IconServer {...typeIcon} />}
+            iconBgClass="bg-fox/12 text-fox"
+            onDoubleClick={() => onConnect(host)}
+            onBeginDrag={(e) => onBeginDrag(e, host.id)}
+            actions={
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className={btnSize}
+                  aria-label={`Duplicate ${host.name}`}
+                  title="Duplicate"
+                  onClick={() => onDuplicate(host)}
+                >
+                  <IconCopy {...actionIcon} aria-hidden />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className={btnSize}
+                  aria-label={`Edit ${host.name}`}
+                  title="Edit"
+                  onClick={() => onEdit(host)}
+                >
+                  <IconPencil {...actionIcon} aria-hidden />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className={btnSize}
+                  aria-label={`Export ${host.name}`}
+                  title="Export host"
+                  onClick={() => onExport(host)}
+                >
+                  <IconFileExport {...actionIcon} aria-hidden />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className={cn(
+                    btnSize,
+                    "text-destructive hover:bg-destructive/10 hover:text-destructive",
+                  )}
+                  aria-label={`Delete ${host.name}`}
+                  title="Delete"
+                  onClick={() => onDelete(host)}
+                >
+                  <IconTrash {...actionIcon} aria-hidden />
+                </Button>
+              </>
+            }
+          />
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="w-48">
+        <ContextMenuItem onSelect={() => onConnect(host)}>
+          <IconPlugConnected size={15} stroke={1.75} aria-hidden />
+          Connect SSH
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={() => onOpenSftp(host)}>
+          <IconFolderShare size={15} stroke={1.75} aria-hidden />
+          Open SFTP
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem onSelect={() => onDuplicate(host)}>
+          <IconCopy size={15} stroke={1.75} aria-hidden />
+          Duplicate
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={() => onEdit(host)}>
+          <IconPencil size={15} stroke={1.75} aria-hidden />
+          Edit
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={() => onExport(host)}>
+          <IconFileExport size={15} stroke={1.75} aria-hidden />
+          Export host
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem
+          variant="destructive"
+          onSelect={() => onDelete(host)}
+        >
+          <IconTrash size={15} stroke={1.75} aria-hidden />
+          Delete
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }

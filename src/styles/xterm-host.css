@@ -9,5 +9,6 @@
   box-sizing: border-box;
 }
 .fox-xterm-host .xterm-viewport {
+  background-color: transparent !important;
   overflow-y: auto !important;
 }

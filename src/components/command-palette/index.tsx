@@ -23,7 +23,7 @@ import { hostSummary } from "@/inventory/types";
 import type { SessionTab } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 
-type PaletteCategory = "Sessions" | "Hosts" | "Navigation" | "Actions" | "Appearance";
+type PaletteCategory = "Sessions" | "Hosts" | "SFTP" | "Navigation" | "Actions" | "Appearance";
 
 type PaletteItem = {
   id: string;
@@ -45,6 +45,7 @@ type CommandPaletteProps = {
   activeTabId: string | null;
   onSelectTab: (tabId: string) => void;
   onConnectHost: (host: HostItem) => void;
+  onOpenSftpHost?: (host: HostItem) => void;
   onOpenLocalTerminal: () => void;
   onOpenView: (view: "dashboard" | "sftp") => void;
   onOpenNewHost: () => void;
@@ -68,6 +69,7 @@ export function CommandPalette({
   activeTabId,
   onSelectTab,
   onConnectHost,
+  onOpenSftpHost,
   onOpenLocalTerminal,
   onOpenView,
   onOpenNewHost,
@@ -175,6 +177,25 @@ export function CommandPalette({
         ],
         onSelect: () => onConnectHost(host),
       });
+
+      if (onOpenSftpHost) {
+        list.push({
+          id: `sftp-host-${host.id}`,
+          category: "SFTP",
+          title: `SFTP: ${host.name || hostSummary(host)}`,
+          subtitle: `Browse files on ${hostSummary(host)}`,
+          icon: <IconFolderShare {...itemIconProps} className="text-ink-muted" />,
+          keywords: [
+            host.name,
+            host.address,
+            host.username,
+            "sftp",
+            "files",
+            "browse",
+          ],
+          onSelect: () => onOpenSftpHost(host),
+        });
+      }
     }
 
     // 4. Inventory Actions

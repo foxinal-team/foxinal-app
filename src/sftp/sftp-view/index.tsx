@@ -2,6 +2,8 @@ import {
   IconFolder,
   IconFolderShare,
   IconFile,
+  IconSearch,
+  IconServer,
   IconX,
   IconRefresh,
   IconAlertTriangle,
@@ -20,7 +22,11 @@ import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import type { HostItem, InventoryItem } from "@/inventory/types";
+import {
+  matchesInventorySearch,
+  type HostItem,
+  type InventoryItem,
+} from "@/inventory/types";
 import {
   cancelSftpTransfer,
   formatBytes,
@@ -60,6 +66,7 @@ import {
 type SftpViewProps = {
   items: InventoryItem[];
   appTheme?: string;
+  pendingSftpHost?: { host: HostItem; nonce: number } | null;
   onBlockingDialogChange?: (open: boolean) => void;
 };
 
@@ -245,6 +252,7 @@ function TransferProgressCard({
 export function SftpView({
   items,
   appTheme,
+  pendingSftpHost,
   onBlockingDialogChange,
 }: SftpViewProps) {
   const [left, setLeft] = useState<PaneConnection>({ kind: "local" });
@@ -261,6 +269,7 @@ export function SftpView({
   const [transfers, setTransfers] = useState<TransferUi[]>([]);
   const [leftDialogOpen, setLeftDialogOpen] = useState(false);
   const [rightDialogOpen, setRightDialogOpen] = useState(false);
+  const [quickConnectFilter, setQuickConnectFilter] = useState("");
   const [activeEditor, setActiveEditor] = useState<{
     entry: FsEntry;
     connection: PaneConnection;
@@ -315,7 +324,19 @@ export function SftpView({
     else if (message) toast.success(message);
   }
 
+  const connectGenRef = useRef<{ left: number; right: number }>({
+    left: 0,
+    right: 0,
+  });
+
+  function cancelConnect(side: SftpPaneSide) {
+    connectGenRef.current[side] += 1;
+    clearConnect(side);
+    bumpRefresh(side);
+  }
+
   async function connectSide(side: SftpPaneSide, host: HostItem) {
+    const gen = ++connectGenRef.current[side];
     const setConnect = side === "left" ? setLeftConnect : setRightConnect;
     const setConn = side === "left" ? setLeft : setRight;
     const setPath = side === "left" ? setLeftPath : setRightPath;
@@ -325,6 +346,10 @@ export function SftpView({
 
     try {
       const { sessionId, home } = await sftpConnect(host);
+      if (gen !== connectGenRef.current[side]) {
+        void sftpDisconnect(sessionId).catch(() => undefined);
+        return;
+      }
       sessionsRef.current.add(sessionId);
 
       if (current.kind === "remote") {
@@ -347,10 +372,20 @@ export function SftpView({
       });
       setFeedback(`Connected to “${host.name}”.`);
     } catch (err) {
+      if (gen !== connectGenRef.current[side]) return;
       setConnect(null);
+      bumpRefresh(side);
       toast.error(invokeErrorMessage(err, "Connection failed."));
     }
   }
+
+  const lastPendingNonceRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!pendingSftpHost) return;
+    if (lastPendingNonceRef.current === pendingSftpHost.nonce) return;
+    lastPendingNonceRef.current = pendingSftpHost.nonce;
+    void connectSide("right", pendingSftpHost.host);
+  });
 
   function clearConnect(side: SftpPaneSide) {
     if (side === "left") setLeftConnect(null);
@@ -359,6 +394,7 @@ export function SftpView({
 
   function switchToLocal(side: SftpPaneSide, next: PaneConnection) {
     if (next.kind !== "local") return;
+    connectGenRef.current[side] += 1;
     clearConnect(side);
     const current = side === "left" ? left : right;
     if (current.kind === "remote") {
@@ -626,22 +662,21 @@ export function SftpView({
   }
 
   return (
-    <section className="mt-4 flex min-h-0 flex-1 flex-col gap-3 motion-safe:animate-panel-rise">
-      <header className="flex shrink-0 items-start justify-between gap-4">
-        <div className="flex min-w-0 items-start gap-3">
+    <section className="flex min-h-0 flex-1 flex-col gap-3 motion-safe:animate-panel-rise">
+      <header className="flex shrink-0 items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3">
           <span
             className="grid size-[var(--control-h)] shrink-0 place-items-center rounded-sm bg-fox/12 text-fox"
             aria-hidden
           >
             <IconFolderShare size={20} stroke={1.75} />
           </span>
-          <div>
-            <h1 className="m-0 font-(family-name:--font-brand) text-[1.35rem] font-bold tracking-[-0.03em] text-ink">
+          <div className="min-w-0">
+            <h1 className="m-0 font-(family-name:--font-brand) text-[1.35rem] leading-tight font-bold tracking-[-0.03em] text-ink">
               SFTP
             </h1>
-            <p className="mt-0.5 mb-0 max-w-xl text-[0.85rem] text-ink-muted">
-              Browse local and remote files side by side. Select multiple with
-              ⌘/Ctrl-click, then drag onto the other pane to copy.
+            <p className="m-0 truncate text-[0.82rem] text-ink-muted">
+              Side-by-side local &amp; remote files · Drag to copy
             </p>
           </div>
         </div>
@@ -661,6 +696,65 @@ export function SftpView({
         </div>
       ) : null}
 
+      {right.kind === "local" &&
+      !rightConnect &&
+      items.some((item) => item.kind === "host")
+        ? (() => {
+            const allHosts = items.filter(
+              (item): item is HostItem => item.kind === "host",
+            );
+            const filteredHosts = (
+              quickConnectFilter.trim()
+                ? allHosts.filter((h) => matchesInventorySearch(h, quickConnectFilter))
+                : allHosts
+            ).slice(0, 6);
+
+            return (
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5 rounded-md border border-line/70 bg-surface/65 px-2.5 py-1.5">
+                <span className="text-[0.72rem] font-semibold text-ink-muted">
+                  Quick connect:
+                </span>
+                {allHosts.length > 4 ? (
+                  <label className="flex h-6 items-center gap-1 rounded-sm border border-line/80 bg-[var(--field-bg)] px-1.5 focus-within:border-fox/45">
+                    <IconSearch
+                      size={11}
+                      stroke={1.75}
+                      className="shrink-0 text-ink-muted"
+                      aria-hidden
+                    />
+                    <input
+                      type="search"
+                      value={quickConnectFilter}
+                      onChange={(e) => setQuickConnectFilter(e.target.value)}
+                      placeholder="Filter…"
+                      aria-label="Filter quick connect hosts"
+                      className="w-20 border-0 bg-transparent text-[0.7rem] text-ink outline-none placeholder:text-ink-muted/70"
+                    />
+                  </label>
+                ) : null}
+                {filteredHosts.map((host) => (
+                  <Button
+                    key={host.id}
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    className="h-6 gap-1 bg-[var(--field-bg)] px-2 text-[0.72rem] hover:border-fox/40"
+                    onClick={() => void connectSide("right", host)}
+                  >
+                    <IconServer
+                      size={12}
+                      stroke={1.75}
+                      className="text-fox"
+                      aria-hidden
+                    />
+                    <span className="max-w-32 truncate">{host.name}</span>
+                  </Button>
+                ))}
+              </div>
+            );
+          })()
+        : null}
+
       <div
         className={cn(
           "grid min-h-0 flex-1 grid-cols-1 grid-rows-2 gap-3 max-[900px]:grid-cols-1 max-[900px]:grid-rows-2 min-[901px]:grid-cols-2 min-[901px]:grid-rows-none",
@@ -679,6 +773,7 @@ export function SftpView({
           onConnectHost={(host) => connectSide("left", host)}
           connectStatus={leftConnect}
           onConnectReady={() => clearConnect("left")}
+          onCancelConnect={() => cancelConnect("left")}
           showHidden={leftHidden}
           onToggleHidden={() => setLeftHidden((v) => !v)}
           refreshKey={leftRefresh}
@@ -709,6 +804,7 @@ export function SftpView({
           onConnectHost={(host) => connectSide("right", host)}
           connectStatus={rightConnect}
           onConnectReady={() => clearConnect("right")}
+          onCancelConnect={() => cancelConnect("right")}
           showHidden={rightHidden}
           onToggleHidden={() => setRightHidden((v) => !v)}
           refreshKey={rightRefresh}

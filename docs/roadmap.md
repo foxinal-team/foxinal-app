@@ -37,11 +37,11 @@
 | `[ ]` | **Multi-Exec / Broadcast Input** | Broadcast keystrokes and shell commands simultaneously across multiple selected server tabs. | v1.4 |
 | `[ ]` | **SSH Keep-Alive & Auto-Reconnect** | Configurable `ServerAliveInterval` and seamless reconnection upon Wi-Fi switch or laptop sleep wake. | v1.4 |
 | `[ ]` | **Terminal Session Logging** | Toggle logging raw or formatted session output to local files for audits and compliance. | v1.4 |
-| `[ ]` | **Smart Clickable Links & SFTP Editor Jump** | `Cmd/Ctrl + Click` on remote file paths in terminal output to immediately open and edit them in the built-in SFTP editor, plus clickable URLs. | v1.4 |
+| `[x]` | **Smart Clickable Links & SFTP Editor Jump** | `Cmd/Ctrl + Click` on remote file paths in terminal output to immediately open and edit them in the built-in SFTP editor, plus clickable URLs. | v1.4 |
 | `[ ]` | **Tab Color Tags, Custom Emojis & Renaming** | Right-click any active terminal or SFTP tab to assign custom color tags (e.g., Red for PROD, Green for DEV), emojis, and custom labels. | v1.4 |
 | `[ ]` | **Connect Scripts & Auto-Tmux on Login** | Execute automated startup commands, environment activations, or auto-attach tmux sessions upon connection. | v1.4 |
 | `[ ]` | **Custom Keybindings & Shortcut Manager** | User-configurable keyboard hotkeys for tab navigation, pane splitting, and custom actions. | v1.5 |
-| `[ ]` | **Smart Output Highlighting & Triggers** | Auto regex syntax highlighting for errors, IP addresses, URLs, and custom keyword alerts/actions. | v1.5 |
+| `[x]` | **Smart Output Highlighting & Triggers** | Auto regex syntax highlighting for errors, IP addresses, URLs, and custom keyword alerts/actions. | v1.5 |
 | `[ ]` | **Quake / Dropdown Global Hotkey Terminal** | Summon a floating quick-terminal scratchpad from anywhere in the OS via global hotkey. | v1.5 |
 | `[ ]` | **ZMODEM (`rz` / `sz`) File Transfer Integration** | Direct file upload and download within the active terminal stream without switching views. | v1.5 |
 
@@ -114,7 +114,7 @@
 
 | Status | Feature | Description | Target |
 | :---: | :--- | :--- | :--- |
-| `[ ]` | **Host Health Snapshot** | Lightweight, non-intrusive status widget on connection showing CPU load, RAM usage, disk space, and uptime. | v1.4 |
+| `[x]` | **Host Health Snapshot** | Lightweight, non-intrusive status widget on connection showing CPU load, RAM usage, disk space, and uptime. | v1.4 |
 | `[ ]` | **Process & Port Inspector** | Quick view of listening ports and running remote processes on connected servers. | v1.4 |
 | `[ ]` | **Docker & Container Explorer / Shell Attach** | Visual remote Docker container manager to inspect statuses, stream container logs, and launch 1-click container shells. | v1.5 |
 

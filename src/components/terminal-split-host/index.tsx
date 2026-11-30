@@ -1,5 +1,7 @@
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TerminalView } from "@/components/terminal-view";
+import { useTerminalFileEditor } from "@/components/terminal-view/use-terminal-file-editor";
 import { SplitSessionDialog } from "@/components/split-session-dialog";
 import type { HostItem } from "@/inventory/types";
 import {
@@ -13,9 +15,18 @@ import {
 import { cn } from "@/lib/utils";
 import type { TerminalPrefs } from "@/settings/terminalPrefs";
 
+const SftpFileEditorModal = dynamic(
+  () =>
+    import("@/sftp/editor/sftp-file-editor-modal").then(
+      (m) => m.SftpFileEditorModal,
+    ),
+  { ssr: false },
+);
+
 type TerminalSplitHostProps = {
   tab: SessionTab;
   active: boolean;
+  isDetached?: boolean;
   hosts?: HostItem[];
   onCloseTab: () => void;
   onSplitPane: (
@@ -35,6 +46,7 @@ type TreeNodeProps = {
   node: TerminalLayoutNode;
   tabId: string;
   active: boolean;
+  isDetached?: boolean;
   activePaneId: string;
   totalLeavesCount: number;
   leaves: TerminalPaneLeaf[];
@@ -48,6 +60,7 @@ type TreeNodeProps = {
   onCloseTab: () => void;
   onUpdateRatio: (tabId: string, splitNodeId: string, ratio: number) => void;
   onToggleMaximize: (paneId: string) => void;
+  onOpenFile: (session: TerminalSession, rawPath: string) => void;
   terminalPrefs: TerminalPrefs;
   appTheme: string;
 };
@@ -124,6 +137,7 @@ function TerminalTreeNode({
   node,
   tabId,
   active,
+  isDetached = false,
   activePaneId,
   totalLeavesCount,
   leaves,
@@ -133,6 +147,7 @@ function TerminalTreeNode({
   onCloseTab,
   onUpdateRatio,
   onToggleMaximize,
+  onOpenFile,
   terminalPrefs,
   appTheme,
 }: TreeNodeProps) {
@@ -157,6 +172,7 @@ function TerminalTreeNode({
           session={node.session}
           sessionId={node.id}
           active={active}
+          isDetached={isDetached}
           isFocusedPane={isFocused}
           onFocusPane={() => onSetActivePane(tabId, node.id)}
           isSplitView={totalLeavesCount > 1}
@@ -174,6 +190,7 @@ function TerminalTreeNode({
               ? () => onClosePane(tabId, node.id)
               : onCloseTab
           }
+          onOpenFile={(rawPath) => onOpenFile(node.session, rawPath)}
           terminalPrefs={terminalPrefs}
           appTheme={appTheme}
         />
@@ -204,6 +221,7 @@ function TerminalTreeNode({
           node={child0}
           tabId={tabId}
           active={active}
+          isDetached={isDetached}
           activePaneId={activePaneId}
           totalLeavesCount={totalLeavesCount}
           leaves={leaves}
@@ -213,6 +231,7 @@ function TerminalTreeNode({
           onCloseTab={onCloseTab}
           onUpdateRatio={onUpdateRatio}
           onToggleMaximize={onToggleMaximize}
+          onOpenFile={onOpenFile}
           terminalPrefs={terminalPrefs}
           appTheme={appTheme}
         />
@@ -235,6 +254,7 @@ function TerminalTreeNode({
           node={child1}
           tabId={tabId}
           active={active}
+          isDetached={isDetached}
           activePaneId={activePaneId}
           totalLeavesCount={totalLeavesCount}
           leaves={leaves}
@@ -244,6 +264,7 @@ function TerminalTreeNode({
           onCloseTab={onCloseTab}
           onUpdateRatio={onUpdateRatio}
           onToggleMaximize={onToggleMaximize}
+          onOpenFile={onOpenFile}
           terminalPrefs={terminalPrefs}
           appTheme={appTheme}
         />
@@ -255,6 +276,7 @@ function TerminalTreeNode({
 export function TerminalSplitHost({
   tab,
   active,
+  isDetached = false,
   hosts = [],
   onCloseTab,
   onSplitPane,
@@ -276,6 +298,13 @@ export function TerminalSplitHost({
 
   // Maximize Pane state
   const [maximizedPaneId, setMaximizedPaneId] = useState<string | null>(null);
+
+  const {
+    editorEntry,
+    editorConnection,
+    openTerminalFile,
+    closeTerminalFile,
+  } = useTerminalFileEditor();
 
   // Fallback if tab.layout is missing (legacy)
   const layoutRoot: TerminalLayoutNode =
@@ -376,6 +405,9 @@ export function TerminalSplitHost({
                   }
                 : onCloseTab
             }
+            onOpenFile={(rawPath) =>
+              void openTerminalFile(maximizedLeaf.session, rawPath)
+            }
             terminalPrefs={terminalPrefs}
             appTheme={appTheme}
           />
@@ -385,6 +417,7 @@ export function TerminalSplitHost({
           node={layoutRoot}
           tabId={tab.id}
           active={active}
+          isDetached={isDetached}
           activePaneId={activePaneId}
           totalLeavesCount={leaves.length}
           leaves={leaves}
@@ -394,6 +427,9 @@ export function TerminalSplitHost({
           onCloseTab={onCloseTab}
           onUpdateRatio={onUpdateRatio}
           onToggleMaximize={(paneId) => setMaximizedPaneId(paneId)}
+          onOpenFile={(session, rawPath) =>
+            void openTerminalFile(session, rawPath)
+          }
           terminalPrefs={terminalPrefs}
           appTheme={appTheme}
         />
@@ -407,6 +443,16 @@ export function TerminalSplitHost({
         hosts={hosts}
         onSelectSession={handleSelectSession}
       />
+
+      {editorEntry !== null && editorConnection !== null ? (
+        <SftpFileEditorModal
+          open
+          entry={editorEntry}
+          connection={editorConnection}
+          appTheme={appTheme}
+          onClose={closeTerminalFile}
+        />
+      ) : null}
     </div>
   );
 }

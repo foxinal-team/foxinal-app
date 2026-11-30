@@ -1,0 +1,160 @@
+import { type IDecoration, type IDisposable, type Terminal } from "@xterm/xterm";
+import {
+  compileOutputRuleRegex,
+  OUTPUT_RULE_COLORS,
+  type OutputRule,
+  type OutputRuleColor,
+} from "@/settings/outputRules";
+
+export type HighlightMatch = {
+  x: number; // 0-based column
+  width: number;
+  color: OutputRuleColor;
+  ruleName: string;
+};
+
+type CompiledHighlightRule = {
+  rule: OutputRule;
+  regex: RegExp;
+};
+
+const MAX_MATCHES_PER_LINE = 24;
+const MAX_LINES_PER_BATCH = 120;
+const MAX_ACTIVE_DECORATIONS = 400;
+
+export function compileHighlightRules(rules: OutputRule[]): CompiledHighlightRule[] {
+  const compiled: CompiledHighlightRule[] = [];
+  for (const rule of rules) {
+    if (!rule.enabled) continue;
+    const res = compileOutputRuleRegex(rule.pattern, Boolean(rule.caseSensitive));
+    if (res.ok) {
+      compiled.push({ rule, regex: res.regex });
+    }
+  }
+  return compiled;
+}
+
+export function findHighlightMatches(
+  lineText: string,
+  compiledRules: CompiledHighlightRule[],
+): HighlightMatch[] {
+  if (!lineText || compiledRules.length === 0) return [];
+  const matches: HighlightMatch[] = [];
+
+  for (const { rule, regex } of compiledRules) {
+    regex.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    let perRuleCount = 0;
+    while ((m = regex.exec(lineText)) !== null) {
+      if (m[0].length === 0) {
+        regex.lastIndex += 1;
+        continue;
+      }
+      if (rule.wholeLine) {
+        matches.push({
+          x: 0,
+          width: lineText.length,
+          color: rule.color,
+          ruleName: rule.name,
+        });
+        break;
+      }
+      matches.push({
+        x: m.index,
+        width: m[0].length,
+        color: rule.color,
+        ruleName: rule.name,
+      });
+      perRuleCount += 1;
+      if (perRuleCount >= MAX_MATCHES_PER_LINE || matches.length >= MAX_MATCHES_PER_LINE) {
+        break;
+      }
+    }
+    if (matches.length >= MAX_MATCHES_PER_LINE) break;
+  }
+
+  return matches;
+}
+
+export function attachOutputHighlighter(
+  term: Terminal,
+  getRules: () => OutputRule[],
+): IDisposable {
+  const activeDecorations: IDecoration[] = [];
+  let lastScannedAbsRow = -1;
+
+  const pushDecoration = (dec: IDecoration | undefined) => {
+    if (!dec) return;
+    activeDecorations.push(dec);
+    if (activeDecorations.length > MAX_ACTIVE_DECORATIONS) {
+      const oldest = activeDecorations.shift();
+      oldest?.dispose();
+    }
+  };
+
+  const scanNewLines = () => {
+    const buffer = term.buffer.active;
+    if (buffer.type !== "normal") return;
+
+    const compiled = compileHighlightRules(getRules());
+    if (compiled.length === 0) return;
+
+    const currentAbsRow = buffer.baseY + buffer.cursorY;
+    if (currentAbsRow < lastScannedAbsRow) {
+      // Buffer was cleared or reset.
+      lastScannedAbsRow = currentAbsRow - 1;
+    }
+
+    const startRow = Math.max(
+      lastScannedAbsRow + 1,
+      currentAbsRow - MAX_LINES_PER_BATCH,
+      0,
+    );
+
+    for (let absRow = startRow; absRow <= currentAbsRow; absRow++) {
+      const line = buffer.getLine(absRow);
+      if (!line) continue;
+      const text = line.translateToString(true);
+      if (!text) continue;
+
+      const matches = findHighlightMatches(text, compiled);
+      if (matches.length === 0) continue;
+
+      const offset = absRow - (buffer.baseY + buffer.cursorY);
+      for (const match of matches) {
+        const marker = term.registerMarker(offset);
+        if (!marker) continue;
+        const palette = OUTPUT_RULE_COLORS[match.color];
+        const decoration = term.registerDecoration({
+          marker,
+          x: match.x,
+          width: match.width,
+          backgroundColor: palette.bg,
+          foregroundColor: palette.fg,
+          layer: "bottom",
+        });
+        if (decoration) {
+          decoration.onDispose(() => {
+            marker.dispose();
+          });
+          pushDecoration(decoration);
+        } else {
+          marker.dispose();
+        }
+      }
+    }
+
+    lastScannedAbsRow = currentAbsRow;
+  };
+
+  const disposable = term.onWriteParsed(scanNewLines);
+
+  return {
+    dispose: () => {
+      disposable.dispose();
+      while (activeDecorations.length > 0) {
+        activeDecorations.pop()?.dispose();
+      }
+    },
+  };
+}

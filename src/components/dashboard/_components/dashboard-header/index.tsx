@@ -1,7 +1,7 @@
 import {
-  IconDeviceDesktop,
   IconFolders,
   IconFolderShare,
+  IconKeyboard,
   IconLogout,
   IconSearch,
   IconSettings,
@@ -10,6 +10,12 @@ import {
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { isApplePlatform } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import type { SessionTab } from "@/lib/sessions";
 
@@ -44,12 +50,11 @@ export function DashboardHeader({
   onCycleTheme,
   onLock,
 }: DashboardHeaderProps) {
-  const displayName = "Local";
   const isLocalActive = view === "session" && activeTab?.session.kind === "local";
 
   return (
-    <header className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-line pb-3 motion-safe:animate-panel-rise">
-      <div className="flex min-w-0 items-center gap-5">
+    <header className="sticky top-0 z-20 flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-line/70 bg-bg/70 pb-3 backdrop-blur-md motion-safe:animate-panel-rise lg:grid lg:grid-cols-[1fr_minmax(14rem,22rem)_1fr]">
+      <div className="flex min-w-0 items-center gap-5 lg:justify-self-start">
         <p className="m-0 inline-flex items-center gap-2 font-(family-name:--font-brand) text-xl font-bold tracking-tight text-ink">
           <BrandMark className="size-[1.65rem] shrink-0 rounded-[22%]" />
           <span>foxinal</span>
@@ -106,11 +111,11 @@ export function DashboardHeader({
         </nav>
       </div>
 
-      <div className="order-last sm:order-none flex w-full sm:w-auto flex-1 max-w-sm items-center">
+      <div className="order-last sm:order-none flex w-full sm:w-auto flex-1 max-w-sm items-center lg:w-full lg:max-w-none lg:justify-self-center">
         <Button
           type="button"
           variant="outline"
-          className="group h-[var(--control-h)] w-full justify-between gap-2 rounded-md border-line bg-[var(--field-bg)] px-3 text-xs text-ink-muted shadow-none hover:border-fox/40 hover:bg-surface hover:text-ink transition-all"
+          className="group h-[var(--control-h)] w-full justify-between gap-2 rounded-md border-line bg-[var(--field-bg)] px-3 text-xs text-ink-muted shadow-none hover:border-fox/40 hover:bg-surface hover:text-ink transition-[color,background-color,border-color,box-shadow] duration-150 ease-[var(--ease-fox)]"
           aria-label="Command Palette"
           title="Command Palette (Cmd+K)"
           onClick={onOpenCommandPalette}
@@ -135,13 +140,90 @@ export function DashboardHeader({
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 lg:justify-self-end">
         <ThemeToggle
           theme={theme}
           label={themeLabel}
           onCycle={onCycleTheme}
           className=""
         />
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="size-[var(--control-h)] bg-[var(--toggle-bg)]"
+              aria-label="Shortcuts & guide"
+              title="Shortcuts & Quick Guide"
+            >
+              <IconKeyboard {...iconProps} aria-hidden />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-80 p-3.5 text-[0.75rem]">
+            <div className="space-y-3">
+              <div>
+                <p className="m-0 mb-1.5 text-[0.68rem] font-semibold tracking-wider text-ink-muted uppercase">
+                  Shortcuts
+                </p>
+                <ul className="m-0 list-none space-y-1.5 p-0">
+                  {[
+                    ["Command Palette", isApplePlatform() ? "⌘K" : "Ctrl+K"],
+                    [
+                      "Switch session tabs",
+                      isApplePlatform() ? "⌘1–9" : "Alt+1–9",
+                    ],
+                    [
+                      "Close pane / tab",
+                      isApplePlatform() ? "⌘W" : "Ctrl+Shift+W",
+                    ],
+                    [
+                      "Switch split panes",
+                      isApplePlatform() ? "⌘⌥← / →" : "Ctrl+Shift+←/→",
+                    ],
+                  ].map(([label, shortcut]) => (
+                    <li
+                      key={label}
+                      className="flex items-center justify-between gap-3"
+                    >
+                      <span className="text-ink-muted">{label}</span>
+                      <kbd className="shrink-0 rounded border border-line bg-[var(--field-bg)] px-1.5 py-0.5 font-mono text-[0.67rem] font-medium text-ink">
+                        {shortcut}
+                      </kbd>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="border-t border-line/70 pt-2.5">
+                <p className="m-0 mb-1.5 text-[0.68rem] font-semibold tracking-wider text-ink-muted uppercase">
+                  Mouse &amp; Editor
+                </p>
+                <ul className="m-0 list-none space-y-1.5 p-0">
+                  {[
+                    ["Open / connect", "Double-click"],
+                    ["Host & folder menu", "Right-click"],
+                    ["Move / SFTP copy", "Drag"],
+                    [
+                      "Open terminal file",
+                      isApplePlatform() ? "⌘ + Click" : "Ctrl + Click",
+                    ],
+                  ].map(([label, shortcut]) => (
+                    <li
+                      key={label}
+                      className="flex items-center justify-between gap-3"
+                    >
+                      <span className="text-ink-muted">{label}</span>
+                      <kbd className="shrink-0 rounded border border-line bg-[var(--field-bg)] px-1.5 py-0.5 font-mono text-[0.67rem] font-medium text-ink">
+                        {shortcut}
+                      </kbd>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </PopoverContent>
+        </Popover>
         <Button
           type="button"
           variant="outline"
@@ -153,14 +235,6 @@ export function DashboardHeader({
         >
           <IconSettings {...iconProps} aria-hidden />
         </Button>
-        <span
-          className="inline-flex h-[var(--control-h)] max-w-40 items-center gap-1.5 overflow-hidden rounded-full border border-line bg-surface/70 px-3 text-xs font-medium text-ellipsis whitespace-nowrap text-ink-muted"
-          title="Local mode — data stays on this device"
-        >
-          <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden />
-          <IconDeviceDesktop size={15} stroke={1.75} aria-hidden />
-          <span>{displayName}</span>
-        </span>
         {securityEnabled ? (
           <Button
             type="button"

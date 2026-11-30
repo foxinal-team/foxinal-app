@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use tauri::{AppHandle, Manager};
 
+mod health;
 mod sftp;
 
 use sftp::{
@@ -422,6 +423,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_pty::init())
         .manage(SftpState::default())
+        .manage(health::HealthState::default())
         .invoke_handler(tauri::generate_handler![
             greet,
             default_shell,
@@ -464,7 +466,10 @@ pub fn run() {
             sftp_set_ownership,
             sftp_sudo_exec,
             cancel_sftp_transfer,
-            transfer_entries
+            transfer_entries,
+            health::host_health_snapshot,
+            health::host_health_disconnect,
+            health::local_health_snapshot
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

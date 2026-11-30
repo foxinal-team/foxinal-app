@@ -108,7 +108,7 @@ export function TerminalSearchBar({
   return (
     <div
       className={cn(
-        "absolute top-2 right-3 z-30 flex items-center gap-1 rounded-(--radius-md) border border-line bg-surface-elevated/95 p-1 text-ink shadow-(--shadow-md) backdrop-blur-md transition-all duration-150 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2",
+        "absolute top-2 right-3 z-30 flex items-center gap-1 rounded-(--radius-md) border border-line bg-surface-elevated/95 p-1 text-ink shadow-(--shadow-md) backdrop-blur-md motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 duration-150",
       )}
       role="search"
       aria-label="Terminal search"

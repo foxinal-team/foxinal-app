@@ -43,6 +43,8 @@ import {
   type InventoryLayout,
   type InventorySort,
 } from "@/inventory/viewPrefs";
+import { collectLeaves } from "@/lib/sessions";
+import { isApplePlatform, matchTerminalShortcut } from "@/lib/shortcuts";
 import { toast } from "@/lib/toast";
 import { checkForUpdates, openReleasePage, skipVersion, type LatestRelease } from "@/lib/updates";
 import { APP_VERSION } from "@/lib/version";
@@ -111,6 +113,10 @@ export function Dashboard({
   const [sftpDialogOpen, setSftpDialogOpen] = useState(false);
   const [updatePrompt, setUpdatePrompt] = useState<LatestRelease | null>(null);
   const [sftpMounted, setSftpMounted] = useState(false);
+  const [pendingSftpHost, setPendingSftpHost] = useState<{
+    host: HostItem;
+    nonce: number;
+  } | null>(null);
   const [terminalPrefs, setTerminalPrefs] = useState<TerminalPrefs>(() => loadTerminalPrefs());
   const [layout, setLayout] = useState<InventoryLayout>(() => loadInventoryLayout());
   const [sortDir, setSortDir] = useState<InventorySort>(() => loadInventorySort());
@@ -182,6 +188,81 @@ export function Dashboard({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  // Cross-platform tab & split-pane shortcuts (Cmd+1..9/W/[/]/Opt+Arrows on macOS, Alt+1..9/Ctrl+Shift+W/Ctrl+PgUp/PgDn on Linux/Win)
+  useEffect(() => {
+    const isMac = isApplePlatform();
+    const onShortcutKeyDown = (e: KeyboardEvent) => {
+      if (commandPaletteOpen || settingsOpen) return;
+      const action = matchTerminalShortcut(e, isMac);
+      if (!action) return;
+
+      const visibleTabs = tabs.filter((t) => !detachedTabIds.has(t.id));
+      if (visibleTabs.length === 0) return;
+
+      e.preventDefault();
+
+      if (action.type === "tab-index") {
+        const target = visibleTabs[action.index];
+        if (target) selectTab(target.id);
+        return;
+      }
+
+      if (action.type === "tab-prev" || action.type === "tab-next") {
+        const currentIdx = activeTab
+          ? visibleTabs.findIndex((t) => t.id === activeTab.id)
+          : -1;
+        const baseIdx = currentIdx >= 0 ? currentIdx : 0;
+        const delta = action.type === "tab-next" ? 1 : -1;
+        const nextIdx =
+          (baseIdx + delta + visibleTabs.length) % visibleTabs.length;
+        const target = visibleTabs[nextIdx];
+        if (target) selectTab(target.id);
+        return;
+      }
+
+      if (view !== "session" || !activeTab) return;
+
+      if (action.type === "close-pane") {
+        const leaves = activeTab.layout
+          ? collectLeaves(activeTab.layout)
+          : [];
+        if (leaves.length > 1 && activeTab.activePaneId) {
+          handleClosePane(activeTab.id, activeTab.activePaneId);
+        } else {
+          closeTab(activeTab.id);
+        }
+        return;
+      }
+
+      if (action.type === "pane-prev" || action.type === "pane-next") {
+        const leaves = activeTab.layout
+          ? collectLeaves(activeTab.layout)
+          : [];
+        if (leaves.length <= 1) return;
+        const curIdx = leaves.findIndex((l) => l.id === activeTab.activePaneId);
+        const base = curIdx >= 0 ? curIdx : 0;
+        const delta = action.type === "pane-next" ? 1 : -1;
+        const targetLeaf =
+          leaves[(base + delta + leaves.length) % leaves.length];
+        if (targetLeaf) handleSetActivePane(activeTab.id, targetLeaf.id);
+      }
+    };
+
+    window.addEventListener("keydown", onShortcutKeyDown, true);
+    return () => window.removeEventListener("keydown", onShortcutKeyDown, true);
+  }, [
+    tabs,
+    detachedTabIds,
+    activeTab,
+    view,
+    commandPaletteOpen,
+    settingsOpen,
+    selectTab,
+    handleClosePane,
+    closeTab,
+    handleSetActivePane,
+  ]);
 
   const parentLabel = currentGroup?.name ?? "All connections";
   const searchActive = searchQuery.trim().length > 0;
@@ -428,6 +509,8 @@ export function Dashboard({
         appTheme={theme}
         onSelectTab={selectTab}
         onCloseTab={closeTab}
+        onOpenLocalTerminal={openLocalTerminal}
+        onConnectHost={connectToHost}
         onDetachTab={handleDetachTab}
         onReattachTab={handleReattachTab}
         onFocusDetachedTab={handleFocusDetachedTab}
@@ -466,6 +549,11 @@ export function Dashboard({
           onOpenGroup={openGroup}
           onRenameGroup={setRenameGroupTarget}
           onConnectHost={connectToHost}
+          onOpenSftpHost={(host) => {
+            setSftpMounted(true);
+            setView("sftp");
+            setPendingSftpHost({ host, nonce: Date.now() });
+          }}
           onDuplicateHost={(host) => setDuplicateHostInput(buildDuplicateHostInput(host))}
           onEditHost={setEditHostTarget}
           onExportItem={(item) => void handleExportItem(item)}
@@ -484,6 +572,7 @@ export function Dashboard({
           <SftpView
             items={items}
             appTheme={theme}
+            pendingSftpHost={pendingSftpHost}
             onBlockingDialogChange={setSftpDialogOpen}
           />
         </div>
@@ -625,6 +714,11 @@ export function Dashboard({
         activeTabId={activeTabId}
         onSelectTab={selectTab}
         onConnectHost={connectToHost}
+        onOpenSftpHost={(host) => {
+          setSftpMounted(true);
+          setView("sftp");
+          setPendingSftpHost({ host, nonce: Date.now() });
+        }}
         onOpenLocalTerminal={openLocalTerminal}
         onOpenView={(v) => {
           setView(v);

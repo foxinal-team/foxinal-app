@@ -3,8 +3,6 @@ import { emit } from "@tauri-apps/api/event";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import {
   IconArrowBackUp,
-  IconLayoutColumns,
-  IconLayoutRows,
   IconTerminal2,
   IconX,
 } from "@tabler/icons-react";
@@ -24,6 +22,7 @@ import {
   type ReattachPayload,
 } from "@/lib/popout";
 import {
+  collectLeaves,
   removeLeafFromTree,
   splitLeafInTree,
   updateSplitNodeRatio,
@@ -31,6 +30,7 @@ import {
   type SplitDirection,
   type TerminalSession,
 } from "@/lib/sessions";
+import { isApplePlatform, matchTerminalShortcut } from "@/lib/shortcuts";
 import {
   loadTerminalPrefs,
   type TerminalPrefs,
@@ -152,6 +152,42 @@ export function PopoutWindowContainer({
     savePopoutTabData(tab.id, updated);
   }
 
+  // Cross-platform close-pane / switch-pane shortcuts in detached window
+  useEffect(() => {
+    const isMac = isApplePlatform();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!tab) return;
+      const action = matchTerminalShortcut(e, isMac);
+      if (!action) return;
+
+      if (action.type === "close-pane") {
+        e.preventDefault();
+        const leaves = collectLeaves(tab.layout);
+        if (leaves.length > 1 && tab.activePaneId) {
+          handleClosePane(tab.id, tab.activePaneId);
+        } else {
+          void handleCloseWindow();
+        }
+        return;
+      }
+
+      if (action.type === "pane-prev" || action.type === "pane-next") {
+        const leaves = collectLeaves(tab.layout);
+        if (leaves.length <= 1) return;
+        e.preventDefault();
+        const curIdx = leaves.findIndex((l) => l.id === tab.activePaneId);
+        const base = curIdx >= 0 ? curIdx : 0;
+        const delta = action.type === "pane-next" ? 1 : -1;
+        const targetLeaf =
+          leaves[(base + delta + leaves.length) % leaves.length];
+        if (targetLeaf) handleSetActivePane(tab.id, targetLeaf.id);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  });
+
   // Automatically signal re-attachment on window unload so session isn't lost
   useEffect(() => {
     const onBeforeUnload = () => {
@@ -178,86 +214,60 @@ export function PopoutWindowContainer({
     );
   }
 
+  const panes = collectLeaves(tab.layout);
+  const uniqueTitles = Array.from(new Set(panes.map((p) => p.title)));
+  const headerTitle =
+    panes.length <= 1
+      ? tab.title
+      : uniqueTitles.length === 1
+        ? uniqueTitles[0]
+        : uniqueTitles.slice(0, 2).join(" · ") +
+          (uniqueTitles.length > 2 ? ` +${uniqueTitles.length - 2}` : "");
+  const headerSubtitle =
+    panes.length <= 1 ? tab.subtitle : `Split view · ${panes.length} panes`;
+
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-canvas text-ink select-none">
       {/* Popout Header Bar */}
       <header
-        className="flex h-11 shrink-0 items-center justify-between border-b border-edge/60 bg-surface/80 px-3 backdrop-blur-md"
+        className="flex h-11 shrink-0 items-center justify-between border-b border-line bg-surface/80 px-3 backdrop-blur-md"
         data-tauri-drag-region
       >
         <div className="flex items-center gap-2.5 min-w-0" data-tauri-drag-region>
-          <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-fox/10 text-fox">
-            <IconTerminal2 size={16} stroke={1.8} />
+          <div className="flex size-7 shrink-0 items-center justify-center rounded-md bg-fox/12 text-fox">
+            <IconTerminal2 size={15} stroke={1.8} />
           </div>
           <div className="min-w-0 flex items-baseline gap-2">
             <span className="truncate text-xs font-semibold text-ink">
-              {tab.title}
+              {headerTitle}
             </span>
-            {tab.subtitle ? (
+            {headerSubtitle ? (
               <span className="hidden truncate text-[11px] text-ink-muted sm:inline">
-                {tab.subtitle}
+                {headerSubtitle}
               </span>
             ) : null}
-            <span className="rounded-full bg-fox/15 px-2 py-0.5 text-[10px] font-medium text-fox">
-              Detached Window
-            </span>
           </div>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="size-7 text-ink-muted hover:text-ink"
-            title="Split Horizontal (Stacked)"
-            onClick={() =>
-              handleSplitPane(
-                tab.id,
-                tab.activePaneId,
-                "horizontal",
-                tab.session,
-              )
-            }
-          >
-            <IconLayoutRows size={15} stroke={1.75} />
-          </Button>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="size-7 text-ink-muted hover:text-ink"
-            title="Split Vertical (Side-by-side)"
-            onClick={() =>
-              handleSplitPane(
-                tab.id,
-                tab.activePaneId,
-                "vertical",
-                tab.session,
-              )
-            }
-          >
-            <IconLayoutColumns size={15} stroke={1.75} />
-          </Button>
-
           <ThemeToggle
             theme={theme}
             label={themeLabel}
             onCycle={cycleTheme}
+            className="size-7"
           />
 
-          <div className="h-4 w-px bg-edge/60 mx-1" />
+          <div className="h-4 w-px bg-line mx-0.5" />
 
           <Button
             type="button"
-            variant="default"
+            variant="outline"
             size="sm"
-            className="h-7 gap-1.5 px-2.5 text-xs font-medium bg-fox hover:bg-fox-bright text-white shadow-xs"
+            className="h-7 gap-1.5 px-2.5 text-xs font-medium bg-surface/70 hover:bg-surface-hover"
             onClick={handleReattach}
             title="Re-attach this terminal tab back to main Foxinal window"
           >
-            <IconArrowBackUp size={14} stroke={2} />
+            <IconArrowBackUp size={14} stroke={1.85} />
             <span>Attach Back</span>
           </Button>
 
@@ -275,10 +285,11 @@ export function PopoutWindowContainer({
       </header>
 
       {/* Main Full-Window Terminal Host */}
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col p-2.5 pt-2">
         <TerminalSplitHost
           tab={tab}
           active={true}
+          isDetached={true}
           hosts={hosts}
           onCloseTab={handleCloseWindow}
           onSplitPane={handleSplitPane}

@@ -76,6 +76,7 @@ import {
   TERMINAL_SCROLLBACK_INPUT_MAX,
   TERMINAL_THEMES,
   fontFamilyForId,
+  isHostHealthEnabled,
   normalizeScrollback,
   resolveTerminalTheme,
   themeAccentColors,
@@ -83,6 +84,7 @@ import {
   type TerminalThemeId,
   type XtermTheme,
 } from "@/settings/terminalPrefs";
+import { OutputRulesSection } from "./output-rules-section";
 
 type SettingsSection = "terminal" | "account" | "security" | "about";
 
@@ -140,7 +142,7 @@ const SETTINGS_TAB_TRIGGER_CLASS = cn(
 
 const SETTINGS_SECTION_CLASS = cn(
   "mt-0 flex min-h-[26rem] flex-col gap-[0.85rem]",
-  "motion-safe:animate-[panel-rise_0.28s_var(--ease)_both]",
+  "motion-safe:animate-settings-panel-in",
   "data-[state=inactive]:!hidden",
 );
 
@@ -221,13 +223,15 @@ export function SettingsDialog({
     draft.fontId !== terminalPrefs.fontId ||
     draft.fontSize !== terminalPrefs.fontSize ||
     draft.theme !== terminalPrefs.theme ||
-    draft.scrollback !== terminalPrefs.scrollback;
+    draft.scrollback !== terminalPrefs.scrollback ||
+    isHostHealthEnabled(draft) !== isHostHealthEnabled(terminalPrefs);
 
   const atDefaults =
     draft.fontId === DEFAULT_TERMINAL_PREFS.fontId &&
     draft.fontSize === DEFAULT_TERMINAL_PREFS.fontSize &&
     draft.theme === DEFAULT_TERMINAL_PREFS.theme &&
-    draft.scrollback === DEFAULT_TERMINAL_PREFS.scrollback;
+    draft.scrollback === DEFAULT_TERMINAL_PREFS.scrollback &&
+    isHostHealthEnabled(draft);
 
   const previewTheme = resolveTerminalTheme(draft.theme, appTheme);
   const previewThemeLabel =
@@ -435,8 +439,8 @@ export function SettingsDialog({
           </TabsList>
 
           {section === "terminal" ? (
-            <div className="flex min-h-0 flex-1 flex-col gap-[0.85rem]">
-              <div className="shrink-0 space-y-[0.85rem]">
+            <div className="flex min-h-0 flex-1 flex-col gap-[0.85rem] motion-safe:animate-settings-panel-in">
+              <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pr-[0.15rem] space-y-[0.85rem] [scrollbar-width:thin]">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
@@ -766,6 +770,30 @@ export function SettingsDialog({
                     </PopoverContent>
                   </Popover>
                 </div>
+
+                <div className="flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-line bg-[var(--field-bg)] px-3 py-2">
+                  <label
+                    htmlFor="host-health-switch"
+                    className="min-w-0 flex-1 cursor-pointer"
+                  >
+                    <span className="block text-[0.78rem] font-semibold text-ink">
+                      Host Health Snapshot
+                    </span>
+                    <span className="block text-[0.71rem] text-ink-muted">
+                      Show live CPU, RAM, disk, and uptime in terminal headers
+                    </span>
+                  </label>
+                  <Switch
+                    id="host-health-switch"
+                    checked={isHostHealthEnabled(draft)}
+                    onCheckedChange={(checked) =>
+                      updateDraft("hostHealthEnabled", checked)
+                    }
+                    aria-label="Enable Host Health Snapshot"
+                  />
+                </div>
+
+                <OutputRulesSection />
               </div>
 
               <div className="mt-auto flex shrink-0 items-center justify-between gap-3 border-t border-line pt-3">

@@ -20,7 +20,15 @@ export type TerminalPrefs = {
   theme: TerminalThemeId;
   /** Kept buffer lines above the viewport. `0` means maximum. */
   scrollback: number;
+  /** Show live CPU/RAM/disk/uptime badge in SSH terminal headers (defaults to true). */
+  hostHealthEnabled?: boolean;
 };
+
+export function isHostHealthEnabled(
+  prefs: Pick<TerminalPrefs, "hostHealthEnabled">,
+): boolean {
+  return prefs.hostHealthEnabled !== false;
+}
 
 export type TerminalFontOption = {
   id: string;
@@ -155,7 +163,11 @@ export function loadTerminalPrefs(): TerminalPrefs {
       ? parsed.theme
       : DEFAULT_TERMINAL_PREFS.theme;
     const scrollback = normalizeScrollback(parsed.scrollback);
-    return { fontId, fontSize, theme, scrollback };
+    const result: TerminalPrefs = { fontId, fontSize, theme, scrollback };
+    if (typeof parsed.hostHealthEnabled === "boolean") {
+      result.hostHealthEnabled = parsed.hostHealthEnabled;
+    }
+    return result;
   } catch {
     return { ...DEFAULT_TERMINAL_PREFS };
   }

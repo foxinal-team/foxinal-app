@@ -93,6 +93,32 @@ Foxinal allows users to detach any active terminal or SFTP session into an indep
 
 ---
 
+## Smart Clickable Links & SFTP Editor Jump
+
+Terminal panes (`src/components/terminal-view/link-provider.ts`) register a custom xterm `ILinkProvider` plus an OSC 8 `linkHandler` that activate on `Cmd + Click` (macOS) or `Ctrl + Click` (Windows/Linux):
+
+- **URLs (`https?://...`)**: Trims trailing punctuation (while preserving balanced parentheses) and opens the URL in the default browser via `@tauri-apps/plugin-opener`.
+- **File Paths (absolute, `~/...`, relative, and `:line:col`)**: Strips optional `:line(:col)` suffixes and delegates to `useTerminalFileEditor` in `TerminalSplitHost` (both main and detached pop-out windows).
+  - **Local sessions**: Resolves `~/` and relative paths via `fsHomeDir()` and opens `SftpFileEditorModal` with `{ kind: "local" }`.
+  - **SSH sessions**: Connects an on-demand SFTP session via `sftpConnect(host)`, resolves `~/` and relative paths against the remote `home`, opens `SftpFileEditorModal`, and disconnects the temporary SFTP session when the modal closes.
+
+---
+
+## Smart Output Highlighting & Triggers
+
+- **Settings & Presets (`src/settings/outputRules.ts`, `src/settings/settings-dialog/output-rules-section.tsx`)**: Stores built-in presets (*Errors & Panics*, *Warnings*, *Success & Ready*, *IPv4 Addresses*, *HTTP 4xx/5xx*) and user-defined regex rules in `localStorage` (`foxinal-terminal-output-rules`) with live cross-window sync.
+- **Non-intrusive Highlighting (`src/components/terminal-view/output-highlighter.ts`)**: Uses `term.onWriteParsed` + `term.registerMarker` / `term.registerDecoration` strictly in the normal buffer (`buffer.type === "normal"`), capped per line/batch and bounded to 400 active decorations so TUI apps (`vim`, `htop`) and copy/paste remain untouched.
+- **Line-Buffered Triggers (`src/components/terminal-view/output-triggers.ts`)**: Evaluates ANSI-stripped complete lines on `pty.onData` with a 2.5s per-rule cooldown, supporting `toast`, `beep` (Web Audio), and `send-text` actions.
+
+---
+
+## Host Health Snapshot
+
+- **Backend Probe (`src-tauri/src/health.rs`)**: Exposes `host_health_snapshot`, `host_health_disconnect`, and `local_health_snapshot` Tauri commands backed by `HealthState` (a lightweight cached `ssh2::Session` per terminal pane ID). Executes a single POSIX probe supporting both Linux (`/proc/*`, `free`) and macOS (`sysctl`, `vm_stat`, `kern.boottime`) without requiring any remote agent.
+- **Header Badge & Popover (`src/components/terminal-view/host-health-badge.tsx`, `src/lib/health.ts`)**: Polls every 20 seconds only while `active && phase === "ready"`, displaying color-coded CPU load, RAM %, Disk %, and uptime in the terminal header with a detail popover and manual refresh.
+
+---
+
 ## Related Documentation
 - [System Architecture](file:///Users/danial/Documents/Projects/foxinal/docs/architecture.md)
 - [Security & Vault](file:///Users/danial/Documents/Projects/foxinal/docs/security-and-vault.md)

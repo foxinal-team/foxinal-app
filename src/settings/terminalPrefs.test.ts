@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   DEFAULT_TERMINAL_PREFS,
   fontFamilyForId,
+  isHostHealthEnabled,
   isTerminalThemeId,
   loadTerminalPrefs,
   normalizeScrollback,
@@ -76,6 +77,12 @@ describe("terminal preferences", () => {
 
       saveTerminalPrefs({ ...prefs, fontSize: 2 });
       expect(loadTerminalPrefs().fontSize).toBe(TERMINAL_FONT_SIZE_MIN);
+
+      expect(isHostHealthEnabled(prefs)).toBe(true);
+      saveTerminalPrefs({ ...prefs, hostHealthEnabled: false });
+      const disabled = loadTerminalPrefs();
+      expect(disabled.hostHealthEnabled).toBe(false);
+      expect(isHostHealthEnabled(disabled)).toBe(false);
     });
   });
 

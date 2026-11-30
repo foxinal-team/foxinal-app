@@ -131,7 +131,22 @@ export function ConnectionOverlay({
           ) : null}
 
           {connecting ? (
-            <Progress indeterminate aria-hidden className="mt-3.5 h-1" />
+            <>
+              <Progress indeterminate aria-hidden className="mt-3.5 h-1" />
+              {onDismiss ? (
+                <div className="mt-4 flex justify-center">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={onDismiss}
+                  >
+                    <IconX size={16} stroke={1.75} aria-hidden />
+                    <span>{dismissLabel}</span>
+                  </Button>
+                </div>
+              ) : null}
+            </>
           ) : (
             <div className="mt-4 flex flex-wrap justify-center gap-1.5">
               {onTrustHost ? (

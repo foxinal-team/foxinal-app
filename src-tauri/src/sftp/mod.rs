@@ -4,6 +4,8 @@ mod remote;
 mod transfer;
 mod types;
 
+pub(crate) use helpers::exec_stdout;
+
 #[cfg(test)]
 mod tests;
 

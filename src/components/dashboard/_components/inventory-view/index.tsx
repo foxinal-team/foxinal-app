@@ -57,6 +57,7 @@ type InventoryViewProps = {
   onOpenGroup: (id: string) => void;
   onRenameGroup: (group: GroupItem) => void;
   onConnectHost: (host: HostItem) => void;
+  onOpenSftpHost: (host: HostItem) => void;
   onDuplicateHost: (host: HostItem) => void;
   onEditHost: (host: HostItem) => void;
   onExportItem: (item: InventoryItem) => void;
@@ -92,6 +93,7 @@ export function InventoryView({
   onOpenGroup,
   onRenameGroup,
   onConnectHost,
+  onOpenSftpHost,
   onDuplicateHost,
   onEditHost,
   onExportItem,
@@ -102,7 +104,7 @@ export function InventoryView({
     <section className="mt-5 flex min-h-0 flex-1 flex-col gap-4 motion-safe:animate-panel-rise">
       <div className="flex flex-wrap md:flex-nowrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="m-0 flex items-center gap-2 font-(family-name:--font-brand) text-[clamp(1.5rem,3.5vw,1.9rem)] leading-tight font-bold tracking-[-0.035em] text-ink">
+          <h1 className="m-0 flex min-w-0 items-center gap-2 font-(family-name:--font-brand) text-[clamp(1.5rem,3.5vw,1.9rem)] leading-tight font-bold tracking-[-0.035em] text-ink">
             {currentGroup ? (
               <>
                 <IconFolder
@@ -111,7 +113,7 @@ export function InventoryView({
                   stroke={1.6}
                   aria-hidden
                 />
-                <span>{currentGroup.name}</span>
+                <span className="truncate">{currentGroup.name}</span>
               </>
             ) : (
               <>
@@ -125,11 +127,6 @@ export function InventoryView({
               </>
             )}
           </h1>
-          <p className="mt-1.5 mb-0 max-w-xl text-[0.9rem] leading-snug text-ink-muted">
-            {currentGroup
-              ? "Double-click to open or connect. Use the grip handle to drag onto a group or breadcrumb."
-              : "Local data on this device. Use the grip to move items · double-click to open or connect."}
-          </p>
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
@@ -193,10 +190,11 @@ export function InventoryView({
         </div>
       </div>
 
-      <nav
-        className="inline-flex w-fit flex-wrap items-center gap-0.5 rounded-sm border border-line/70 bg-surface/60 px-1.5 py-0.5 text-[0.8125rem] backdrop-blur-[var(--blur-sm)]"
-        aria-label="Group path"
-      >
+      {breadcrumbs.length > 0 || dropTarget !== null ? (
+        <nav
+          className="inline-flex w-fit flex-wrap items-center gap-0.5 rounded-sm border border-line/70 bg-surface/60 px-1.5 py-0.5 text-[0.8125rem] backdrop-blur-[var(--blur-sm)]"
+          aria-label="Group path"
+        >
         <Button
           type="button"
           variant="ghost"
@@ -247,7 +245,8 @@ export function InventoryView({
             </Button>
           </span>
         ))}
-      </nav>
+        </nav>
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label
@@ -355,8 +354,9 @@ export function InventoryView({
       </div>
 
       <div
+        key={currentGroupId ?? "root"}
         className={cn(
-          "min-h-0 flex-1 overflow-auto [scrollbar-width:thin]",
+          "min-h-0 flex-1 overflow-auto p-0.5 [scrollbar-width:thin] motion-safe:animate-settings-panel-in",
           !hasAnyChildren || !hasVisibleItems
             ? "flex flex-col"
             : layout === "grid"
@@ -413,25 +413,35 @@ export function InventoryView({
           </div>
         ) : null}
 
-        {groups.map((group) => (
-          <GroupCard
-            key={group.id}
-            group={group}
-            layout={layout}
-            location={
-              searchActive
-                ? relativeLocationLabel(items, group, currentGroupId)
-                : null
-            }
-            isDragging={draggingId === group.id}
-            isDropTarget={dropTarget?.kind === "group" && dropTarget.id === group.id}
-            onOpen={onOpenGroup}
-            onRename={onRenameGroup}
-            onExport={onExportItem}
-            onDelete={onDeleteItem}
-            onBeginDrag={onBeginDrag}
-          />
-        ))}
+        {groups.map((group) => {
+          const children = items.filter((item) => item.parentId === group.id);
+          const hostCount = children.filter((item) => item.kind === "host").length;
+          const folderCount = children.length - hostCount;
+          const parts: string[] = [];
+          if (hostCount > 0) parts.push(`${hostCount} host${hostCount === 1 ? "" : "s"}`);
+          if (folderCount > 0) parts.push(`${folderCount} folder${folderCount === 1 ? "" : "s"}`);
+          const countLabel = parts.length > 0 ? parts.join(" · ") : "Empty";
+          const loc = searchActive
+            ? relativeLocationLabel(items, group, currentGroupId)
+            : null;
+          const subtitle = loc ? `${loc} · ${countLabel}` : countLabel;
+
+          return (
+            <GroupCard
+              key={group.id}
+              group={group}
+              layout={layout}
+              location={subtitle}
+              isDragging={draggingId === group.id}
+              isDropTarget={dropTarget?.kind === "group" && dropTarget.id === group.id}
+              onOpen={onOpenGroup}
+              onRename={onRenameGroup}
+              onExport={onExportItem}
+              onDelete={onDeleteItem}
+              onBeginDrag={onBeginDrag}
+            />
+          );
+        })}
 
         {hosts.map((host) => (
           <HostCard
@@ -445,6 +455,7 @@ export function InventoryView({
             }
             isDragging={draggingId === host.id}
             onConnect={onConnectHost}
+            onOpenSftp={onOpenSftpHost}
             onDuplicate={onDuplicateHost}
             onEdit={onEditHost}
             onExport={onExportItem}
