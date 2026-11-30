@@ -112,9 +112,17 @@ if (!skipTests) {
   run("pnpm", ["test:rust"]);
 }
 
-// 3. Bump version across package.json, tauri.conf.json, and Cargo.toml.
+// 3. Bump version across package.json, tauri.conf.json, Cargo.toml, and Cargo.lock.
 console.log(`\n▶ Bumping version (${current} → ${next})...\n`);
 run("node", ["scripts/set-version.mjs", ...setVersionArgs]);
+run("cargo", [
+  "update",
+  "-p",
+  "foxinal",
+  "--offline",
+  "--manifest-path",
+  "src-tauri/Cargo.toml",
+]);
 
 // 4. Commit, tag, and push.
 console.log(`\n▶ Creating git commit & tag ${tag} on ${branch}...\n`);
