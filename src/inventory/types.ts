@@ -1,3 +1,11 @@
+import {
+  badgeSearchKeywords,
+  type DetectedCloudBadge,
+  type DetectedOsBadge,
+  type HostCloudBadge,
+  type HostOsBadge,
+} from "@/inventory/badges";
+
 export type InventoryKind = "group" | "host";
 export type HostAuthMethod = "password" | "key";
 
@@ -8,6 +16,10 @@ export type HostConfig = {
   authMethod: HostAuthMethod;
   password: string;
   privateKey: string;
+  osBadge?: HostOsBadge;
+  cloudBadge?: HostCloudBadge;
+  detectedOs?: DetectedOsBadge;
+  detectedCloud?: DetectedCloudBadge;
 };
 
 export type GroupItem = {
@@ -40,6 +52,10 @@ export type HostInput = {
   authMethod: HostAuthMethod;
   password: string;
   privateKey: string;
+  osBadge?: HostOsBadge;
+  cloudBadge?: HostCloudBadge;
+  detectedOs?: DetectedOsBadge;
+  detectedCloud?: DetectedCloudBadge;
 };
 
 export const DEFAULT_SSH_PORT = 22;
@@ -75,6 +91,10 @@ export function hostInputFromItem(host: HostItem): HostInput {
     authMethod: host.authMethod,
     password: host.password,
     privateKey: host.privateKey,
+    ...(host.osBadge ? { osBadge: host.osBadge } : {}),
+    ...(host.cloudBadge ? { cloudBadge: host.cloudBadge } : {}),
+    ...(host.detectedOs ? { detectedOs: host.detectedOs } : {}),
+    ...(host.detectedCloud ? { detectedCloud: host.detectedCloud } : {}),
   };
 }
 
@@ -195,7 +215,8 @@ export function matchesInventorySearch(
   return (
     hostSummary(item).toLowerCase().includes(needle) ||
     item.address.toLowerCase().includes(needle) ||
-    item.username.toLowerCase().includes(needle)
+    item.username.toLowerCase().includes(needle) ||
+    badgeSearchKeywords(item).includes(needle)
   );
 }
 
@@ -216,6 +237,10 @@ export function normalizeHostInput(input: HostInput): HostInput | null {
     authMethod: input.authMethod === "key" ? "key" : "password",
     password: input.authMethod === "password" ? input.password : "",
     privateKey: input.authMethod === "key" ? input.privateKey.trim() : "",
+    ...(input.osBadge ? { osBadge: input.osBadge } : {}),
+    ...(input.cloudBadge ? { cloudBadge: input.cloudBadge } : {}),
+    ...(input.detectedOs ? { detectedOs: input.detectedOs } : {}),
+    ...(input.detectedCloud ? { detectedCloud: input.detectedCloud } : {}),
   };
 }
 

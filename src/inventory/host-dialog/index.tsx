@@ -24,6 +24,14 @@ import {
 } from "@/components/ui/secret-input";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import {
+  CLOUD_BADGE_META,
+  OS_BADGE_META,
+  type DetectedCloudBadge,
+  type DetectedOsBadge,
+  type HostCloudBadge,
+  type HostOsBadge,
+} from "@/inventory/badges";
 import type { SaveResult } from "@/inventory/useInventory";
 import {
   DEFAULT_SSH_PORT,
@@ -391,6 +399,66 @@ export function HostDialog({
               </div>
             )}
           </fieldset>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="host-os-badge" className="text-[0.78rem] font-semibold">
+                OS / Distro
+              </Label>
+              <select
+                id="host-os-badge"
+                value={form.osBadge ?? "auto"}
+                disabled={submitting}
+                onChange={(e) =>
+                  updateField("osBadge", e.currentTarget.value as HostOsBadge)
+                }
+                className="h-9 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--field-bg)] px-2.5 text-xs text-ink outline-none focus:border-fox/45 focus:ring-[3px] focus:ring-[var(--ring)]"
+              >
+                <option value="auto">
+                  {form.detectedOs
+                    ? `Auto (${OS_BADGE_META[form.detectedOs].shortLabel})`
+                    : "Auto-detect"}
+                </option>
+                {(Object.keys(OS_BADGE_META) as DetectedOsBadge[]).map((key) => (
+                  <option key={key} value={key}>
+                    {OS_BADGE_META[key].label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="host-cloud-badge" className="text-[0.78rem] font-semibold">
+                Cloud / Provider
+              </Label>
+              <select
+                id="host-cloud-badge"
+                value={form.cloudBadge ?? "auto"}
+                disabled={submitting}
+                onChange={(e) =>
+                  updateField(
+                    "cloudBadge",
+                    e.currentTarget.value as HostCloudBadge,
+                  )
+                }
+                className="h-9 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--field-bg)] px-2.5 text-xs text-ink outline-none focus:border-fox/45 focus:ring-[3px] focus:ring-[var(--ring)]"
+              >
+                <option value="auto">
+                  {form.detectedCloud
+                    ? `Auto (${CLOUD_BADGE_META[form.detectedCloud].shortLabel})`
+                    : "Auto-detect"}
+                </option>
+                <option value="none">None</option>
+                {(Object.keys(CLOUD_BADGE_META) as DetectedCloudBadge[]).map(
+                  (key) => (
+                    <option key={key} value={key}>
+                      {CLOUD_BADGE_META[key].label}
+                    </option>
+                  ),
+                )}
+              </select>
+            </div>
+          </div>
 
           <DialogFooter className="mt-1">
             <Button

@@ -9,6 +9,7 @@ import {
   IconTerminal2,
   IconX,
 } from "@tabler/icons-react";
+import { HostOsIcon } from "@/components/host-badge";
 import { TerminalSplitHost } from "@/components/terminal-split-host";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +24,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { resolveHostOsBadge } from "@/inventory/badges";
 import {
   hostSummary,
   matchesInventorySearch,
@@ -98,6 +100,7 @@ export function SessionTabsBar({
   const cleanupTimersRef = useRef<Map<string, number>>(new Map());
   const barTimerRef = useRef<number | null>(null);
   const prevTabsCountRef = useRef<number>(tabs.length);
+  const prevLiveIdsRef = useRef<Set<string>>(new Set(tabs.map((t) => t.id)));
 
   useEffect(() => {
     const prefersReducedMotion =
@@ -106,6 +109,10 @@ export function SessionTabsBar({
 
     const prevCount = prevTabsCountRef.current;
     prevTabsCountRef.current = tabs.length;
+
+    const prevLiveIds = prevLiveIdsRef.current;
+    const liveIds = new Set(tabs.map((t) => t.id));
+    prevLiveIdsRef.current = liveIds;
 
     if (barTimerRef.current !== null) {
       window.clearTimeout(barTimerRef.current);
@@ -138,36 +145,42 @@ export function SessionTabsBar({
       setBarPhase("open");
     }
 
-    const liveIds = new Set(tabs.map((t) => t.id));
     const liveById = new Map(tabs.map((t) => [t.id, t]));
-    const newlyClosingIds: string[] = [];
-    const newlyEnteringIds: string[] = [];
+    const animateEnter = !prefersReducedMotion && prevCount > 0;
+    const newlyEnteringIds = animateEnter
+      ? tabs.filter((t) => !prevLiveIds.has(t.id)).map((t) => t.id)
+      : [];
+    const newlyClosingIds = !prefersReducedMotion
+      ? Array.from(prevLiveIds).filter((id) => !liveIds.has(id))
+      : [];
+
+    for (const id of liveIds) {
+      const pendingTimer = cleanupTimersRef.current.get(id);
+      if (pendingTimer !== undefined) {
+        window.clearTimeout(pendingTimer);
+        cleanupTimersRef.current.delete(id);
+      }
+    }
+
+    const enteringSet = new Set(newlyEnteringIds);
 
     setRenderedTabs((prev) => {
+      if (liveIds.size === 0 && prefersReducedMotion) return [];
+
       const next: RenderedTab[] = [];
       const seenLiveIds = new Set<string>();
-      const animateEnter = !prefersReducedMotion && prev.length > 0;
 
       for (const entry of prev) {
         const updated = liveById.get(entry.tab.id);
         if (updated) {
-          // Tab is still open (or reopened before exit finished)
-          const pendingTimer = cleanupTimersRef.current.get(entry.tab.id);
-          if (pendingTimer !== undefined) {
-            window.clearTimeout(pendingTimer);
-            cleanupTimersRef.current.delete(entry.tab.id);
-          }
           next.push({
             tab: updated,
             closing: false,
             collapsed: false,
-            entering: entry.entering,
+            entering: enteringSet.has(entry.tab.id) || entry.entering,
           });
           seenLiveIds.add(entry.tab.id);
         } else if (!prefersReducedMotion) {
-          if (!entry.closing) {
-            newlyClosingIds.push(entry.tab.id);
-          }
           next.push({
             tab: entry.tab,
             closing: true,
@@ -180,19 +193,15 @@ export function SessionTabsBar({
       // Append any newly added tabs in their live order
       for (const tab of tabs) {
         if (!seenLiveIds.has(tab.id)) {
-          if (animateEnter) {
-            newlyEnteringIds.push(tab.id);
-          }
           next.push({
             tab,
             closing: false,
             collapsed: false,
-            entering: animateEnter,
+            entering: enteringSet.has(tab.id),
           });
         }
       }
 
-      if (liveIds.size === 0 && prefersReducedMotion) return [];
       return next;
     });
 
@@ -201,10 +210,10 @@ export function SessionTabsBar({
         window.requestAnimationFrame(() => {
           setRenderedTabs((prev) =>
             prev.map((entry) => {
-              if (newlyClosingIds.includes(entry.tab.id) && entry.closing) {
+              if (entry.closing && !entry.collapsed) {
                 return { ...entry, collapsed: true };
               }
-              if (newlyEnteringIds.includes(entry.tab.id) && entry.entering) {
+              if (entry.entering) {
                 return { ...entry, entering: false };
               }
               return entry;
@@ -297,7 +306,7 @@ export function SessionTabsBar({
       >
         <div className="min-h-0 overflow-hidden">
           <div className="flex shrink-0 items-center gap-2">
-        <div className="relative w-fit min-w-0 max-w-full overflow-hidden rounded-lg border border-line bg-surface/55 p-1 backdrop-blur-[var(--blur-sm)]">
+        <div className="relative w-fit min-w-0 max-w-full overflow-hidden rounded-lg border border-line bg-surface p-0.5 backdrop-blur-[var(--blur-sm)]">
           <div
             className="flex min-w-0 flex-nowrap items-stretch gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             role="tablist"
@@ -384,10 +393,10 @@ export function SessionTabsBar({
                     <ContextMenuTrigger asChild>
                       <div
                         className={cn(
-                          "group/tab relative flex w-full min-w-0 items-center overflow-hidden rounded-md border transition-[color,background-color,border-color,box-shadow] duration-150 ease-[var(--ease-fox)]",
+                          "group/tab relative flex w-full min-w-0 items-center overflow-hidden rounded-[6px] transition-[color,background-color,box-shadow] duration-150 ease-[var(--ease-fox)]",
                           selected
-                            ? "border-fox/45 bg-surface-solid text-ink shadow-(--shadow-xs)"
-                            : "border-transparent bg-transparent text-ink-muted hover:border-line/70 hover:bg-surface/80 hover:text-ink",
+                            ? "bg-surface-solid text-ink shadow-(--shadow-xs)"
+                            : "bg-transparent text-ink-muted hover:bg-foreground/[0.04] hover:text-ink",
                         )}
                       >
                         <Button
@@ -431,9 +440,19 @@ export function SessionTabsBar({
                           >
                             {tab.session.kind === "local" ? (
                               <IconTerminal2 size={14} stroke={1.75} />
-                            ) : (
-                              <IconPlugConnected size={14} stroke={1.75} />
-                            )}
+                            ) : (() => {
+                              const sshSession = tab.session;
+                              const liveHost =
+                                allSavedHosts.find(
+                                  (h) => h.id === sshSession.host.id,
+                                ) ?? sshSession.host;
+                              const os = resolveHostOsBadge(liveHost);
+                              return os ? (
+                                <HostOsIcon os={os} size={14} stroke={1.75} />
+                              ) : (
+                                <IconPlugConnected size={14} stroke={1.75} />
+                              );
+                            })()}
                           </span>
                           <span className="truncate">{displayTitle}</span>
                           {isDetached ? (

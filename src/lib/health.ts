@@ -3,6 +3,7 @@ import type { HostItem } from "@/inventory/types";
 
 export type HostHealthSnapshot = {
   osLabel: string | null;
+  cloudHint: string | null;
   load1m: number | null;
   load5m: number | null;
   load15m: number | null;

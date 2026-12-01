@@ -72,11 +72,11 @@ Foxinal features a dual-pane file manager supporting side-by-side local filesyst
 | `sftp_disconnect` | Terminate and clean up an active SFTP session |
 | `sftp_home_dir` | Resolve remote user's home directory (`.` or `pwd`) |
 | `sftp_list_dir` | List directory contents on remote server |
-| `sftp_mkdir` / `sftp_create_file` | Create remote directories or files |
-| `sftp_remove` / `sftp_rename` | Remove or rename remote files/directories |
+| `sftp_mkdir` / `sftp_create_file` | Create remote directories or files (with optional `sudo -S` elevation) |
+| `sftp_remove` / `sftp_rename` | Remove or rename remote files/directories (with optional `sudo -S` elevation) |
 | `sftp_read_text_file` | Read remote file contents over SFTP |
 | `sftp_read_image` | Read remote image file as Base64 data URL over SFTP |
-| `sftp_write_text_file` | Write edited text buffer back to remote SFTP destination |
+| `sftp_write_text_file` | Write edited text buffer back to remote SFTP destination (with optional `sudo -S` staging) |
 | `sftp_get_properties` | Query remote file metadata, permissions mode, UID/GID, and owner names |
 | `sftp_set_permissions` | Set remote file/directory permissions mode with optional recursive flag |
 | `sftp_set_ownership` | Modify remote file owner and group (`chown`) |

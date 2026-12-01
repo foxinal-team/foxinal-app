@@ -53,21 +53,21 @@ export function DashboardHeader({
   const isLocalActive = view === "session" && activeTab?.session.kind === "local";
 
   return (
-    <header className="sticky top-0 z-20 flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-line/70 bg-bg/70 pb-3 backdrop-blur-md motion-safe:animate-panel-rise lg:grid lg:grid-cols-[1fr_minmax(14rem,22rem)_1fr]">
-      <div className="flex min-w-0 items-center gap-5 lg:justify-self-start">
-        <p className="m-0 inline-flex items-center gap-2 font-(family-name:--font-brand) text-xl font-bold tracking-tight text-ink">
+    <header className="sticky top-0 z-20 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line/70 bg-bg/70 pb-3 backdrop-blur-md motion-safe:animate-panel-rise xl:grid xl:grid-cols-[1fr_minmax(14rem,22rem)_1fr] xl:gap-4">
+      <div className="flex w-full shrink-0 items-center justify-start gap-3 sm:w-auto sm:gap-4 xl:justify-self-start">
+        <p className="m-0 inline-flex shrink-0 items-center gap-2 font-(family-name:--font-brand) text-xl font-bold tracking-tight text-ink">
           <BrandMark className="size-[1.65rem] shrink-0 rounded-[22%]" />
-          <span>foxinal</span>
+          <span className="hidden sm:inline">foxinal</span>
         </p>
         <nav
-          className="inline-flex items-center gap-0.5 rounded-md border border-line bg-surface p-0.5 backdrop-blur-[var(--blur-sm)]"
+          className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-line bg-surface p-0.5 backdrop-blur-[var(--blur-sm)]"
           aria-label="Primary"
         >
           <Button
             type="button"
             variant="ghost"
             className={cn(
-              "h-auto gap-1.5 rounded-sm px-3 py-1.5 text-[0.8125rem] font-semibold shadow-none",
+              "h-auto gap-1.5 rounded-sm px-2 py-1.5 text-[0.78rem] font-semibold shadow-none sm:px-3 sm:text-[0.8125rem]",
               view === "dashboard"
                 ? "bg-fox/12 text-ink shadow-(--shadow-sm) hover:bg-fox/12"
                 : "text-ink-muted hover:bg-foreground/5 hover:text-ink",
@@ -82,7 +82,7 @@ export function DashboardHeader({
             type="button"
             variant="ghost"
             className={cn(
-              "h-auto gap-1.5 rounded-sm px-3 py-1.5 text-[0.8125rem] font-semibold shadow-none",
+              "h-auto gap-1.5 rounded-sm px-2 py-1.5 text-[0.78rem] font-semibold shadow-none sm:px-3 sm:text-[0.8125rem]",
               view === "sftp"
                 ? "bg-fox/12 text-ink shadow-(--shadow-sm) hover:bg-fox/12"
                 : "text-ink-muted hover:bg-foreground/5 hover:text-ink",
@@ -97,7 +97,7 @@ export function DashboardHeader({
             type="button"
             variant="ghost"
             className={cn(
-              "h-auto gap-1.5 rounded-sm px-3 py-1.5 text-[0.8125rem] font-semibold shadow-none",
+              "h-auto gap-1.5 rounded-sm px-2 py-1.5 text-[0.78rem] font-semibold shadow-none sm:px-3 sm:text-[0.8125rem]",
               isLocalActive
                 ? "bg-fox/12 text-ink shadow-(--shadow-sm) hover:bg-fox/12"
                 : "text-ink-muted hover:bg-foreground/5 hover:text-ink",
@@ -111,7 +111,7 @@ export function DashboardHeader({
         </nav>
       </div>
 
-      <div className="order-last sm:order-none flex w-full sm:w-auto flex-1 max-w-sm items-center lg:w-full lg:max-w-none lg:justify-self-center">
+      <div className="order-2 flex min-w-0 flex-1 items-center sm:order-3 sm:w-full sm:basis-full lg:order-2 lg:w-auto lg:min-w-[12rem] lg:max-w-sm lg:flex-1 lg:basis-auto xl:w-full xl:max-w-none xl:justify-self-center">
         <Button
           type="button"
           variant="outline"
@@ -131,7 +131,7 @@ export function DashboardHeader({
               Search or jump to…
             </span>
           </span>
-          <kbd className="shrink-0 rounded border border-line bg-background/80 px-1.5 py-0.5 font-mono text-[0.65rem] font-semibold text-foreground/75 group-hover:border-fox/30 group-hover:text-ink transition-colors">
+          <kbd className="hidden shrink-0 rounded border border-line bg-background/80 px-1.5 py-0.5 font-mono text-[0.65rem] font-semibold text-foreground/75 transition-colors group-hover:border-fox/30 group-hover:text-ink sm:inline-flex">
             {typeof navigator !== "undefined" &&
             /mac|iphone|ipad|ipod/i.test(navigator.platform)
               ? "⌘K"
@@ -140,7 +140,7 @@ export function DashboardHeader({
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 lg:justify-self-end">
+      <div className="order-3 flex shrink-0 items-center gap-1.5 sm:order-2 sm:ml-auto sm:gap-2 lg:order-3 lg:ml-0 xl:justify-self-end">
         <ThemeToggle
           theme={theme}
           label={themeLabel}

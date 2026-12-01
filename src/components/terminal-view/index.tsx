@@ -19,7 +19,9 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import { ConnectionOverlay } from "@/components/connection-overlay";
+import { HostOsIcon } from "@/components/host-badge";
 import { HostHealthBadge } from "@/components/terminal-view/host-health-badge";
+import { resolveHostOsBadge } from "@/inventory/badges";
 import {
   createTerminalLinkProvider,
   isLinkModifierPressed,
@@ -892,6 +894,12 @@ export function TerminalView({
             >
               {session.kind === "local" ? (
                 <IconTerminal2 size={isSplitView ? 16 : 18} stroke={1.75} />
+              ) : resolveHostOsBadge(session.host) ? (
+                <HostOsIcon
+                  host={session.host}
+                  size={isSplitView ? 16 : 18}
+                  stroke={1.75}
+                />
               ) : (
                 <IconPlugConnected size={isSplitView ? 16 : 18} stroke={1.75} />
               )}

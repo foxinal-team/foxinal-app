@@ -43,10 +43,14 @@ import type { FsEntry, PaneConnection } from "@/sftp/types";
 import {
   fsReadTextFile,
   fsWriteTextFile,
+  invokeErrorMessage,
+  isPermissionDeniedMessage,
   sftpReadTextFile,
   sftpWriteTextFile,
   formatBytes,
+  type SftpSudoOptions,
 } from "@/sftp/api";
+import { SudoTransferDialog } from "@/sftp/sudo-transfer-dialog";
 import { useTheme } from "@/hooks/useTheme";
 import { loadTerminalPrefs, resolveTerminalTheme } from "@/settings/terminalPrefs";
 import {
@@ -64,6 +68,8 @@ interface SftpFileEditorModalProps {
   appTheme?: string;
   onClose: () => void;
   onSaved?: () => void;
+  getCachedSudoPassword?: (sessionId: string) => string | undefined;
+  onCacheSudoPassword?: (sessionId: string, password: string) => void;
 }
 
 function getFileIcon(name: string) {
@@ -125,6 +131,8 @@ export function SftpFileEditorModal({
   appTheme,
   onClose,
   onSaved,
+  getCachedSudoPassword,
+  onCacheSudoPassword,
 }: SftpFileEditorModalProps) {
   const { theme: currentAppTheme } = useTheme();
   const activeAppTheme = appTheme || currentAppTheme;
@@ -148,6 +156,7 @@ export function SftpFileEditorModal({
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sudoSaveError, setSudoSaveError] = useState<string | null>(null);
   const [initialContent, setInitialContent] = useState("");
   const [content, setContent] = useState("");
   const [isBinary, setIsBinary] = useState(false);
@@ -217,33 +226,35 @@ export function SftpFileEditorModal({
   }, [open, entry, loadFile]);
 
   // Handle Save
-  const handleSave = useCallback(async () => {
-    if (!entry || isBinary || isTruncated || saving) return;
-    setSaving(true);
-    setError(null);
+  const handleSave = useCallback(
+    async (sudo?: SftpSudoOptions) => {
+      if (!entry || isBinary || isTruncated || saving) return;
+      setSaving(true);
+      setError(null);
 
-    try {
-      if (connection.kind === "local") {
-        await fsWriteTextFile(entry.path, content);
-      } else {
-        await sftpWriteTextFile(connection.sessionId, entry.path, content);
+      try {
+        if (connection.kind === "local") {
+          await fsWriteTextFile(entry.path, content);
+        } else {
+          await sftpWriteTextFile(connection.sessionId, entry.path, content, sudo);
+        }
+        setInitialContent(content);
+        setSaveSuccess(true);
+        setTimeout(() => setSaveSuccess(false), 2500);
+        onSaved?.();
+      } catch (err) {
+        const msg = invokeErrorMessage(err, "Failed to save file.");
+        if (connection.kind === "remote" && isPermissionDeniedMessage(msg)) {
+          setSudoSaveError(msg);
+        } else {
+          setError(msg);
+        }
+      } finally {
+        setSaving(false);
       }
-      setInitialContent(content);
-      setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 2500);
-      onSaved?.();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : typeof err === "string"
-            ? err
-            : "Failed to save file.",
-      );
-    } finally {
-      setSaving(false);
-    }
-  }, [entry, isBinary, isTruncated, saving, connection, content, onSaved]);
+    },
+    [entry, isBinary, isTruncated, saving, connection, content, onSaved],
+  );
 
   // Handle Copy Path
   const handleCopyPath = useCallback(() => {
@@ -722,6 +733,40 @@ export function SftpFileEditorModal({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <SudoTransferDialog
+        open={sudoSaveError !== null}
+        target={
+          sudoSaveError && entry
+            ? {
+                entryName: entry.name,
+                sourceLabel:
+                  connection.kind === "remote" ? connection.hostName : "Local",
+                destLabel:
+                  connection.kind === "remote" ? connection.hostName : "Local",
+                sourceIsRemote: false,
+                destIsRemote: connection.kind === "remote",
+                errorMessage: sudoSaveError,
+                description: `Permission denied saving “${entry.name}” on ${
+                  connection.kind === "remote" ? connection.hostName : "host"
+                }.`,
+                confirmLabel: "Save with sudo",
+                initialPassword:
+                  connection.kind === "remote"
+                    ? getCachedSudoPassword?.(connection.sessionId)
+                    : undefined,
+              }
+            : null
+        }
+        onClose={() => setSudoSaveError(null)}
+        onRetry={({ password }) => {
+          if (connection.kind === "remote" && password) {
+            onCacheSudoPassword?.(connection.sessionId, password);
+          }
+          setSudoSaveError(null);
+          void handleSave({ enabled: true, password: password || undefined });
+        }}
+      />
     </>
   );
 }

@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use tauri::State;
 
-const HEALTH_PROBE_SCRIPT: &str = "echo \"===OS===\"; uname -sr 2>/dev/null; echo \"===LOAD===\"; cat /proc/loadavg 2>/dev/null || uptime 2>/dev/null; echo \"===CORES===\"; nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1; echo \"===MEM===\"; cat /proc/meminfo 2>/dev/null || free -k 2>/dev/null || (echo \"HWMEM=$(sysctl -n hw.memsize 2>/dev/null)\"; vm_stat 2>/dev/null); echo \"===DISK===\"; (df -kP /System/Volumes/Data 2>/dev/null || df -kP / 2>/dev/null) | tail -n 1; echo \"===UPTIME===\"; cat /proc/uptime 2>/dev/null || (echo \"BOOT=$(sysctl -n kern.boottime 2>/dev/null)\"; echo \"NOW=$(date +%s 2>/dev/null)\")";
-const HEALTH_PROBE_CMD: &str = "sh -c 'echo \"===OS===\"; uname -sr 2>/dev/null; echo \"===LOAD===\"; cat /proc/loadavg 2>/dev/null || uptime 2>/dev/null; echo \"===CORES===\"; nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1; echo \"===MEM===\"; cat /proc/meminfo 2>/dev/null || free -k 2>/dev/null || (echo \"HWMEM=$(sysctl -n hw.memsize 2>/dev/null)\"; vm_stat 2>/dev/null); echo \"===DISK===\"; (df -kP /System/Volumes/Data 2>/dev/null || df -kP / 2>/dev/null) | tail -n 1; echo \"===UPTIME===\"; cat /proc/uptime 2>/dev/null || (echo \"BOOT=$(sysctl -n kern.boottime 2>/dev/null)\"; echo \"NOW=$(date +%s 2>/dev/null)\")'";
+const HEALTH_PROBE_SCRIPT: &str = "echo \"===OS===\"; (grep -m1 '^PRETTY_NAME=' /etc/os-release 2>/dev/null | cut -d= -f2- | tr -d '\"') || true; uname -sr 2>/dev/null; echo \"===CLOUD===\"; cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null; [ -f /.dockerenv ] && echo __DOCKER__; echo \"===LOAD===\"; cat /proc/loadavg 2>/dev/null || uptime 2>/dev/null; echo \"===CORES===\"; nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1; echo \"===MEM===\"; cat /proc/meminfo 2>/dev/null || free -k 2>/dev/null || (echo \"HWMEM=$(sysctl -n hw.memsize 2>/dev/null)\"; vm_stat 2>/dev/null); echo \"===DISK===\"; (df -kP /System/Volumes/Data 2>/dev/null || df -kP / 2>/dev/null) | tail -n 1; echo \"===UPTIME===\"; cat /proc/uptime 2>/dev/null || (echo \"BOOT=$(sysctl -n kern.boottime 2>/dev/null)\"; echo \"NOW=$(date +%s 2>/dev/null)\")";
+const HEALTH_PROBE_CMD: &str = "sh -c 'echo \"===OS===\"; (grep -m1 \"^PRETTY_NAME=\" /etc/os-release 2>/dev/null | cut -d= -f2- | tr -d \"\\\"\") || true; uname -sr 2>/dev/null; echo \"===CLOUD===\"; cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null; [ -f /.dockerenv ] && echo __DOCKER__; echo \"===LOAD===\"; cat /proc/loadavg 2>/dev/null || uptime 2>/dev/null; echo \"===CORES===\"; nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1; echo \"===MEM===\"; cat /proc/meminfo 2>/dev/null || free -k 2>/dev/null || (echo \"HWMEM=$(sysctl -n hw.memsize 2>/dev/null)\"; vm_stat 2>/dev/null); echo \"===DISK===\"; (df -kP /System/Volumes/Data 2>/dev/null || df -kP / 2>/dev/null) | tail -n 1; echo \"===UPTIME===\"; cat /proc/uptime 2>/dev/null || (echo \"BOOT=$(sysctl -n kern.boottime 2>/dev/null)\"; echo \"NOW=$(date +%s 2>/dev/null)\")'";
 
 #[derive(Default)]
 pub struct HealthState {
@@ -17,6 +17,7 @@ pub struct HealthState {
 #[serde(rename_all = "camelCase")]
 pub struct HostHealthSnapshot {
     pub os_label: Option<String>,
+    pub cloud_hint: Option<String>,
     pub load_1m: Option<f64>,
     pub load_5m: Option<f64>,
     pub load_15m: Option<f64>,
@@ -235,6 +236,15 @@ pub fn parse_health_output(raw: &str) -> HostHealthSnapshot {
 
     let os_label = sections
         .get("OS")
+        .and_then(|s| {
+            s.lines()
+                .map(|l| l.trim())
+                .find(|l| !l.is_empty())
+                .map(|l| l.to_string())
+        });
+
+    let cloud_hint = sections
+        .get("CLOUD")
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
 
@@ -262,6 +272,7 @@ pub fn parse_health_output(raw: &str) -> HostHealthSnapshot {
 
     HostHealthSnapshot {
         os_label,
+        cloud_hint,
         load_1m,
         load_5m,
         load_15m,

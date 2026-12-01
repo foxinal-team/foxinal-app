@@ -50,8 +50,12 @@ export function matchTerminalShortcut(
     return null;
   }
 
-  // Linux / Windows
-  if (ev.altKey && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey) {
+  // Linux / Windows: support both Ctrl+1..9 and Alt+1..9 for tab switching
+  if (
+    !ev.metaKey &&
+    !ev.shiftKey &&
+    ((ev.altKey && !ev.ctrlKey) || (ev.ctrlKey && !ev.altKey))
+  ) {
     if (digit !== null) return { type: "tab-index", index: digit - 1 };
   }
   if (ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey) {

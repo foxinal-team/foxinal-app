@@ -18,13 +18,13 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager, State};
 
 #[derive(Clone, Default)]
-struct SudoOpts {
-    enabled: bool,
-    password: String,
+pub(crate) struct SudoOpts {
+    pub(crate) enabled: bool,
+    pub(crate) password: String,
 }
 
 impl SudoOpts {
-    fn new(enabled: bool, explicit_password: Option<String>, session_password: &str) -> Self {
+    pub(crate) fn new(enabled: bool, explicit_password: Option<String>, session_password: &str) -> Self {
         let password = explicit_password
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
@@ -33,7 +33,7 @@ impl SudoOpts {
     }
 }
 
-fn write_sudo_stdin(channel: &mut ssh2::Channel, sudo: &SudoOpts) {
+pub(crate) fn write_sudo_stdin(channel: &mut ssh2::Channel, sudo: &SudoOpts) {
     if sudo.enabled && !sudo.password.is_empty() {
         let _ = channel.write_all(sudo.password.as_bytes());
         let _ = channel.write_all(b"\n");
@@ -41,7 +41,12 @@ fn write_sudo_stdin(channel: &mut ssh2::Channel, sudo: &SudoOpts) {
     }
 }
 
-fn format_sudo_or_cmd_error(stderr: &str, status: i32, action: &str, used_sudo: bool) -> String {
+pub(crate) fn format_sudo_or_cmd_error(
+    stderr: &str,
+    status: i32,
+    action: &str,
+    used_sudo: bool,
+) -> String {
     let detail = stderr.trim();
     if used_sudo {
         let lower = detail.to_lowercase();
@@ -62,7 +67,12 @@ fn format_sudo_or_cmd_error(stderr: &str, status: i32, action: &str, used_sudo: 
     }
 }
 
-fn exec_sudo_simple(session: &Session, cmd: &str, sudo: &SudoOpts, action: &str) -> Result<(), String> {
+pub(crate) fn exec_sudo_simple(
+    session: &Session,
+    cmd: &str,
+    sudo: &SudoOpts,
+    action: &str,
+) -> Result<(), String> {
     let mut channel = session
         .channel_session()
         .map_err(|e| format!("SSH channel failed: {e}"))?;
@@ -84,7 +94,7 @@ fn exec_sudo_simple(session: &Session, cmd: &str, sudo: &SudoOpts, action: &str)
     Ok(())
 }
 
-fn mkdir_remote_opts(session: &Session, path: &str, sudo: &SudoOpts) -> Result<(), String> {
+pub(crate) fn mkdir_remote_opts(session: &Session, path: &str, sudo: &SudoOpts) -> Result<(), String> {
     if !sudo.enabled {
         return mkdir_remote(session, path);
     }
@@ -92,7 +102,7 @@ fn mkdir_remote_opts(session: &Session, path: &str, sudo: &SudoOpts) -> Result<(
     exec_sudo_simple(session, &cmd, sudo, "Failed to create remote folder")
 }
 
-fn remove_remote_opts(session: &Session, path: &str, sudo: &SudoOpts) -> Result<(), String> {
+pub(crate) fn remove_remote_opts(session: &Session, path: &str, sudo: &SudoOpts) -> Result<(), String> {
     if !sudo.enabled {
         return remove_remote_via_exec(session, path);
     }

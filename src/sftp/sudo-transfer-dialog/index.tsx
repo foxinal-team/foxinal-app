@@ -24,6 +24,9 @@ export type SudoPromptTarget = {
   destIsRemote: boolean;
   errorMessage: string;
   initialPassword?: string;
+  /** Optional custom description for single-host SFTP operations (create, rename, delete, save). */
+  description?: string;
+  confirmLabel?: string;
 };
 
 type SudoTransferDialogProps = {
@@ -54,9 +57,11 @@ export function SudoTransferDialog({
     setPassword(target.initialPassword ?? "");
   }, [open, target]);
 
+  const isSingleAction = Boolean(target?.description);
+
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!sourceSudo && !destSudo) return;
+    if (!isSingleAction && !sourceSudo && !destSudo) return;
     onRetry({ sourceSudo, destSudo, password });
   }
 
@@ -67,51 +72,55 @@ export function SudoTransferDialog({
         if (!next) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent size="wide">
         <DialogHeader>
           <DialogIcon>
             <IconShieldLock size={22} stroke={1.75} aria-hidden />
           </DialogIcon>
-          <div>
+          <div className="min-w-0 flex-1">
             <DialogTitle>Elevate with sudo</DialogTitle>
             <DialogDescription>
-              {target
-                ? `Permission denied transferring “${target.entryName}” (${target.sourceLabel} → ${target.destLabel}).`
-                : "Permission denied during transfer."}
+              {target?.description
+                ? target.description
+                : target
+                  ? `Permission denied transferring “${target.entryName}” (${target.sourceLabel} → ${target.destLabel}).`
+                  : "Permission denied during transfer."}
             </DialogDescription>
           </div>
         </DialogHeader>
 
         <form className="flex flex-col gap-3.5" onSubmit={handleSubmit}>
           {target ? (
-            <p className="m-0 rounded-sm border border-line bg-[var(--field-bg)] px-2.5 py-2 font-mono text-[0.74rem] text-ink-muted break-words">
+            <p className="m-0 rounded-sm border border-line bg-[var(--field-bg)] px-2.5 py-2 font-mono text-[0.74rem] text-ink-muted break-words [overflow-wrap:anywhere]">
               {target.errorMessage}
             </p>
           ) : null}
 
-          <div className="flex flex-col gap-2">
-            <span className="text-[0.78rem] font-semibold text-foreground">
-              Run with sudo on
-            </span>
-            {target?.sourceIsRemote ? (
-              <label className="flex cursor-pointer items-center gap-2 text-xs text-ink">
-                <Checkbox
-                  checked={sourceSudo}
-                  onCheckedChange={(v) => setSourceSudo(Boolean(v))}
-                />
-                <span>Source ({target.sourceLabel})</span>
-              </label>
-            ) : null}
-            {target?.destIsRemote ? (
-              <label className="flex cursor-pointer items-center gap-2 text-xs text-ink">
-                <Checkbox
-                  checked={destSudo}
-                  onCheckedChange={(v) => setDestSudo(Boolean(v))}
-                />
-                <span>Destination ({target.destLabel})</span>
-              </label>
-            ) : null}
-          </div>
+          {!isSingleAction ? (
+            <div className="flex flex-col gap-2">
+              <span className="text-[0.78rem] font-semibold text-foreground">
+                Run with sudo on
+              </span>
+              {target?.sourceIsRemote ? (
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-ink">
+                  <Checkbox
+                    checked={sourceSudo}
+                    onCheckedChange={(v) => setSourceSudo(Boolean(v))}
+                  />
+                  <span>Source ({target.sourceLabel})</span>
+                </label>
+              ) : null}
+              {target?.destIsRemote ? (
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-ink">
+                  <Checkbox
+                    checked={destSudo}
+                    onCheckedChange={(v) => setDestSudo(Boolean(v))}
+                  />
+                  <span>Destination ({target.destLabel})</span>
+                </label>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="sftp-sudo-password" className="text-[0.78rem] font-semibold">
@@ -133,8 +142,11 @@ export function SudoTransferDialog({
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!sourceSudo && !destSudo}>
-              Retry with sudo
+            <Button
+              type="submit"
+              disabled={!isSingleAction && !sourceSudo && !destSudo}
+            >
+              {target?.confirmLabel ?? "Retry with sudo"}
             </Button>
           </DialogFooter>
         </form>

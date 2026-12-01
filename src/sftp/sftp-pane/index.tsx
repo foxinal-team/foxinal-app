@@ -57,6 +57,7 @@ import {
   fsRemove,
   fsRename,
   invokeErrorMessage,
+  isPermissionDeniedMessage,
   joinLocal,
   joinRemote,
   canGoUp,
@@ -68,8 +69,10 @@ import {
   sftpMkdir,
   sftpRemove,
   sftpRename,
+  type SftpSudoOptions,
 } from "@/sftp/api";
 import { SftpHostPicker } from "@/sftp/sftp-host-picker";
+import { SudoTransferDialog } from "@/sftp/sudo-transfer-dialog";
 import { isImageFileName, type FsEntry, type PaneConnection } from "@/sftp/types";
 
 const SftpPropertiesModal = dynamic(
@@ -110,6 +113,15 @@ type SftpPaneProps = {
   onStatus: (message: string | null, error?: string | null) => void;
   onBlockingDialogChange?: (open: boolean) => void;
   onOpenFile?: (entry: FsEntry, connection: PaneConnection) => void;
+  getCachedSudoPassword?: (sessionId: string) => string | undefined;
+  onCacheSudoPassword?: (sessionId: string, password: string) => void;
+};
+
+type SudoActionPrompt = {
+  entryName: string;
+  description: string;
+  errorMessage: string;
+  retry: (sudo: SftpSudoOptions) => Promise<void>;
 };
 
 const iconSm = { size: 16, stroke: 1.75 } as const;
@@ -134,6 +146,8 @@ export function SftpPane({
   onStatus,
   onBlockingDialogChange,
   onOpenFile,
+  getCachedSudoPassword,
+  onCacheSudoPassword,
 }: SftpPaneProps) {
   const [entries, setEntries] = useState<FsEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -144,6 +158,7 @@ export function SftpPane({
   const [createFileOpen, setCreateFileOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState<FsEntry | null>(null);
   const [propertiesTarget, setPropertiesTarget] = useState<FsEntry | null>(null);
+  const [sudoActionPrompt, setSudoActionPrompt] = useState<SudoActionPrompt | null>(null);
   const [contextTarget, setContextTarget] = useState<FsEntry | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const listGenRef = useRef(0);
@@ -160,7 +175,8 @@ export function SftpPane({
       mkdirOpen ||
       createFileOpen ||
       renameTarget !== null ||
-      propertiesTarget !== null;
+      propertiesTarget !== null ||
+      sudoActionPrompt !== null;
     onBlockingDialogChange?.(open);
     return () => onBlockingDialogChange?.(false);
   }, [
@@ -169,6 +185,7 @@ export function SftpPane({
     createFileOpen,
     renameTarget,
     propertiesTarget,
+    sudoActionPrompt,
     onBlockingDialogChange,
   ]);
 
@@ -279,7 +296,7 @@ export function SftpPane({
     await loadPath(entry.path);
   }
 
-  async function createFolder(rawName: string) {
+  async function createFolder(rawName: string, sudo?: SftpSudoOptions) {
     const name = rawName.trim();
     if (!name) return { ok: false as const, error: "Enter a folder name." };
     if (/[\\/]/.test(name) || name === "." || name === "..") {
@@ -313,20 +330,35 @@ export function SftpPane({
 
     try {
       if (connection.kind === "local") await fsMkdir(next);
-      else await sftpMkdir(connection.sessionId, next);
+      else await sftpMkdir(connection.sessionId, next, sudo);
       insertOptimistic(optimistic);
-      onStatus(`Created “${name}”.`);
+      onStatus(
+        sudo?.enabled
+          ? `Created “${name}” with sudo.`
+          : `Created “${name}”.`,
+      );
       void loadPath(path, { soft: true });
       return { ok: true as const };
     } catch (err) {
-      return {
-        ok: false as const,
-        error: invokeErrorMessage(err, "Create failed."),
-      };
+      const msg = invokeErrorMessage(err, "Create failed.");
+      if (connection.kind === "remote" && isPermissionDeniedMessage(msg)) {
+        setMkdirOpen(false);
+        setSudoActionPrompt({
+          entryName: name,
+          description: `Permission denied creating folder “${name}” on ${connection.hostName}.`,
+          errorMessage: msg,
+          retry: async (sudoOpts) => {
+            const res = await createFolder(name, sudoOpts);
+            if (!res.ok) onStatus(null, res.error);
+          },
+        });
+        return { ok: true as const };
+      }
+      return { ok: false as const, error: msg };
     }
   }
 
-  async function createFile(rawName: string) {
+  async function createFile(rawName: string, sudo?: SftpSudoOptions) {
     const name = rawName.trim();
     if (!name) return { ok: false as const, error: "Enter a file name." };
     if (/[\\/]/.test(name) || name === "." || name === "..") {
@@ -360,16 +392,31 @@ export function SftpPane({
 
     try {
       if (connection.kind === "local") await fsCreateFile(next);
-      else await sftpCreateFile(connection.sessionId, next);
+      else await sftpCreateFile(connection.sessionId, next, sudo);
       insertOptimistic(optimistic);
-      onStatus(`Created “${name}”.`);
+      onStatus(
+        sudo?.enabled
+          ? `Created “${name}” with sudo.`
+          : `Created “${name}”.`,
+      );
       void loadPath(path, { soft: true });
       return { ok: true as const };
     } catch (err) {
-      return {
-        ok: false as const,
-        error: invokeErrorMessage(err, "Create failed."),
-      };
+      const msg = invokeErrorMessage(err, "Create failed.");
+      if (connection.kind === "remote" && isPermissionDeniedMessage(msg)) {
+        setCreateFileOpen(false);
+        setSudoActionPrompt({
+          entryName: name,
+          description: `Permission denied creating file “${name}” on ${connection.hostName}.`,
+          errorMessage: msg,
+          retry: async (sudoOpts) => {
+            const res = await createFile(name, sudoOpts);
+            if (!res.ok) onStatus(null, res.error);
+          },
+        });
+        return { ok: true as const };
+      }
+      return { ok: false as const, error: msg };
     }
   }
 
@@ -433,8 +480,12 @@ export function SftpPane({
     });
   }
 
-  async function renameEntry(rawName: string) {
-    const entry = renameTarget;
+  async function renameEntry(
+    rawName: string,
+    targetOverride?: FsEntry,
+    sudo?: SftpSudoOptions,
+  ) {
+    const entry = targetOverride ?? renameTarget;
     if (!entry) return { ok: false as const, error: "Nothing selected." };
 
     const name = rawName.trim();
@@ -462,7 +513,7 @@ export function SftpPane({
 
     try {
       if (connection.kind === "local") await fsRename(entry.path, next);
-      else await sftpRename(connection.sessionId, entry.path, next);
+      else await sftpRename(connection.sessionId, entry.path, next, sudo);
 
       setEntries((prev) => {
         const updated = prev.map((e) =>
@@ -485,14 +536,29 @@ export function SftpPane({
         return updated;
       });
       setSelected([next]);
-      onStatus(`Renamed to “${name}”.`);
+      onStatus(
+        sudo?.enabled
+          ? `Renamed to “${name}” with sudo.`
+          : `Renamed to “${name}”.`,
+      );
       void loadPath(path, { soft: true });
       return { ok: true as const };
     } catch (err) {
-      return {
-        ok: false as const,
-        error: invokeErrorMessage(err, "Rename failed."),
-      };
+      const msg = invokeErrorMessage(err, "Rename failed.");
+      if (connection.kind === "remote" && isPermissionDeniedMessage(msg)) {
+        setRenameTarget(null);
+        setSudoActionPrompt({
+          entryName: entry.name,
+          description: `Permission denied renaming “${entry.name}” on ${connection.hostName}.`,
+          errorMessage: msg,
+          retry: async (sudoOpts) => {
+            const res = await renameEntry(name, entry, sudoOpts);
+            if (!res.ok) onStatus(null, res.error);
+          },
+        });
+        return { ok: true as const };
+      }
+      return { ok: false as const, error: msg };
     }
   }
 
@@ -504,8 +570,8 @@ export function SftpPane({
     });
   }
 
-  async function confirmDelete() {
-    const entry = deleteTarget;
+  async function confirmDelete(targetOverride?: FsEntry, sudo?: SftpSudoOptions) {
+    const entry = targetOverride ?? deleteTarget;
     if (!entry || deleting) return;
     setDeleting(true);
     // Optimistic remove — keep UI snappy while the host deletes.
@@ -519,12 +585,29 @@ export function SftpPane({
           connection.sessionId,
           entry.path,
           entry.kind === "dir",
+          sudo,
         );
-      onStatus(`Deleted “${entry.name}”.`);
+      onStatus(
+        sudo?.enabled
+          ? `Deleted “${entry.name}” with sudo.`
+          : `Deleted “${entry.name}”.`,
+      );
       void loadPath(path, { soft: true });
     } catch (err) {
-      onStatus(null, invokeErrorMessage(err, "Delete failed."));
+      const msg = invokeErrorMessage(err, "Delete failed.");
       void loadPath(path, { soft: true });
+      if (connection.kind === "remote" && isPermissionDeniedMessage(msg)) {
+        setSudoActionPrompt({
+          entryName: entry.name,
+          description: `Permission denied deleting “${entry.name}” on ${connection.hostName}.`,
+          errorMessage: msg,
+          retry: async (sudoOpts) => {
+            await confirmDelete(entry, sudoOpts);
+          },
+        });
+      } else {
+        onStatus(null, msg);
+      }
     } finally {
       setDeleting(false);
     }
@@ -1231,6 +1314,37 @@ export function SftpPane({
           }}
         />
       ) : null}
+
+      <SudoTransferDialog
+        open={sudoActionPrompt !== null}
+        target={
+          sudoActionPrompt
+            ? {
+                entryName: sudoActionPrompt.entryName,
+                sourceLabel: title,
+                destLabel: title,
+                sourceIsRemote: false,
+                destIsRemote: connection.kind === "remote",
+                errorMessage: sudoActionPrompt.errorMessage,
+                description: sudoActionPrompt.description,
+                initialPassword:
+                  connection.kind === "remote"
+                    ? getCachedSudoPassword?.(connection.sessionId)
+                    : undefined,
+              }
+            : null
+        }
+        onClose={() => setSudoActionPrompt(null)}
+        onRetry={({ password }) => {
+          const prompt = sudoActionPrompt;
+          if (!prompt) return;
+          if (connection.kind === "remote" && password) {
+            onCacheSudoPassword?.(connection.sessionId, password);
+          }
+          setSudoActionPrompt(null);
+          void prompt.retry({ enabled: true, password: password || undefined });
+        }}
+      />
     </section>
   );
 }

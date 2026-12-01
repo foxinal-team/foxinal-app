@@ -26,6 +26,10 @@ import {
   writeExportFile,
   type FoxinalExport,
 } from "@/inventory/transfer";
+import type {
+  DetectedCloudBadge,
+  DetectedOsBadge,
+} from "@/inventory/badges";
 import {
   isDescendantOf,
   matchesInventorySearch,
@@ -144,6 +148,41 @@ export function Dashboard({
 
   const activateSessionView = useCallback(() => setView("session"), []);
   const returnToDashboard = useCallback(() => setView("dashboard"), []);
+
+  useEffect(() => {
+    const onBadgesDetected = (e: Event) => {
+      const detail = (
+        e as CustomEvent<{
+          hostId?: string;
+          os?: DetectedOsBadge | null;
+          cloud?: DetectedCloudBadge | null;
+        }>
+      ).detail;
+      if (!detail?.hostId) return;
+      const target = items.find(
+        (item): item is HostItem =>
+          item.kind === "host" && item.id === detail.hostId,
+      );
+      if (!target) return;
+      const nextOs = detail.os ?? target.detectedOs;
+      const nextCloud = detail.cloud ?? target.detectedCloud;
+      if (nextOs === target.detectedOs && nextCloud === target.detectedCloud) {
+        return;
+      }
+      void updateHost(target.id, {
+        ...target,
+        detectedOs: nextOs,
+        detectedCloud: nextCloud,
+      });
+    };
+
+    window.addEventListener("foxinal:host-badges-detected", onBadgesDetected);
+    return () =>
+      window.removeEventListener(
+        "foxinal:host-badges-detected",
+        onBadgesDetected,
+      );
+  }, [items, updateHost]);
 
   const {
     tabs,

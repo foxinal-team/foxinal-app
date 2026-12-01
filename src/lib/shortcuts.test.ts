@@ -49,6 +49,10 @@ describe("cross-platform terminal shortcuts", () => {
   });
 
   it("matches Linux/Windows shortcuts without colliding with Ctrl+W", () => {
+    expect(matchTerminalShortcut(ev({ key: "1", ctrlKey: true }), false)).toEqual({
+      type: "tab-index",
+      index: 0,
+    });
     expect(matchTerminalShortcut(ev({ key: "2", altKey: true }), false)).toEqual({
       type: "tab-index",
       index: 1,

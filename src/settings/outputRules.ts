@@ -29,32 +29,32 @@ export const OUTPUT_RULE_COLORS: Record<
 > = {
   red: {
     label: "Red",
-    bg: "rgba(239, 68, 68, 0.24)",
-    fg: "#fca5a5",
+    bg: "#3b171b",
+    fg: "#fda4af",
     swatch: "#ef4444",
   },
   amber: {
     label: "Amber",
-    bg: "rgba(245, 158, 11, 0.22)",
-    fg: "#fcd34d",
+    bg: "#38260e",
+    fg: "#fde68a",
     swatch: "#f59e0b",
   },
   green: {
     label: "Green",
-    bg: "rgba(34, 197, 94, 0.22)",
+    bg: "#123020",
     fg: "#86efac",
     swatch: "#22c55e",
   },
   cyan: {
     label: "Cyan",
-    bg: "rgba(6, 182, 212, 0.20)",
+    bg: "#0e2f3d",
     fg: "#67e8f9",
     swatch: "#06b6d4",
   },
   purple: {
     label: "Purple",
-    bg: "rgba(168, 85, 247, 0.22)",
-    fg: "#d8b4fe",
+    bg: "#2b193d",
+    fg: "#e9d5ff",
     swatch: "#a855f7",
   },
 };

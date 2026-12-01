@@ -70,9 +70,9 @@ function DialogContent({
           "data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95",
           "data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           size === "default" &&
-            "max-h-[min(92dvh,42rem)] max-w-[min(100%-2.5rem,23.5rem)] overflow-y-auto [scrollbar-width:thin]",
+            "max-h-[min(92dvh,42rem)] max-w-[min(100%-2.5rem,23.5rem)] grid-cols-[minmax(0,1fr)] overflow-x-hidden overflow-y-auto [scrollbar-width:thin]",
           size === "wide" &&
-            "max-h-[min(92dvh,42rem)] max-w-[min(100%-2.5rem,28rem)] overflow-y-auto [scrollbar-width:thin]",
+            "max-h-[min(92dvh,42rem)] max-w-[min(100%-2.5rem,28rem)] grid-cols-[minmax(0,1fr)] overflow-x-hidden overflow-y-auto [scrollbar-width:thin]",
           size === "settings" &&
             "flex max-h-[min(92dvh,44rem)] max-w-[min(100%-2.5rem,36rem)] flex-col overflow-hidden p-[1.2rem]",
           className
@@ -101,7 +101,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex items-start gap-3", className)}
+      className={cn("flex min-w-0 items-start gap-3", className)}
       {...props}
     />
   )
@@ -157,7 +157,10 @@ function DialogDescription({
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
-      className={cn("mt-1 text-sm text-muted-foreground", className)}
+      className={cn(
+        "mt-1 text-sm text-muted-foreground break-words [overflow-wrap:anywhere]",
+        className,
+      )}
       {...props}
     />
   )

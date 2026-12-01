@@ -9,9 +9,13 @@ import {
   IconGripVertical,
   IconPencil,
   IconPlugConnected,
-  IconServer,
   IconTrash,
 } from "@tabler/icons-react";
+import {
+  HostCloudPill,
+  HostOsIcon,
+  HostOsPill,
+} from "@/components/host-badge";
 import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
@@ -36,6 +40,7 @@ type InventoryCardShellProps = {
   title: string;
   itemName: string;
   badgeLabel: string;
+  badges?: ReactNode;
   subtitle: string | null;
   icon: ReactNode;
   iconBgClass: string;
@@ -53,6 +58,7 @@ function InventoryCardShell({
   title,
   itemName,
   badgeLabel,
+  badges,
   subtitle,
   icon,
   iconBgClass,
@@ -76,8 +82,11 @@ function InventoryCardShell({
         {icon}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-[0.68rem] font-bold tracking-wide text-ink-muted uppercase">
-          {badgeLabel}
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[0.68rem] font-bold tracking-wide text-ink-muted uppercase">
+            {badgeLabel}
+          </span>
+          {badges}
         </span>
         <span className="truncate text-[0.9rem] font-bold text-ink">{itemName}</span>
         {subtitle ? (
@@ -317,8 +326,14 @@ export function HostCard({
             title="Double-click to connect"
             itemName={host.name}
             badgeLabel="Host"
+            badges={
+              <>
+                <HostOsPill host={host} />
+                <HostCloudPill host={host} />
+              </>
+            }
             subtitle={meta}
-            icon={<IconServer {...typeIcon} />}
+            icon={<HostOsIcon host={host} {...typeIcon} />}
             iconBgClass="bg-fox/12 text-fox"
             onDoubleClick={() => onConnect(host)}
             onBeginDrag={(e) => onBeginDrag(e, host.id)}

@@ -92,7 +92,7 @@
 | `[ ]` | **Curated Theme Gallery & Live Switcher** | 1-click theme gallery with live instant preview across both the application UI and Xterm terminal palettes (*Catppuccin, Tokyo Night, Dracula, Nord, Gruvbox, One Dark*). | v1.4 |
 | `[ ]` | **Command Snippets & Quick Scripts** | Library of reusable shell scripts with variable placeholder prompts (e.g. `docker logs {{container}}`). | v1.4 |
 | `[ ]` | **Server Notes & Markdown Runbooks Drawer** | Slide-out host drawer for saving cheat-sheets, architecture notes, and troubleshooting runbooks. | v1.4 |
-| `[ ]` | **Distro & Cloud Visual Badges** | Auto-detect or select visual icons/badges for Linux distros (Ubuntu, Debian, Alpine, Arch) and cloud providers (AWS, GCP, Proxmox). | v1.4 |
+| `[x]` | **Distro & Cloud Visual Badges** | Auto-detect or select visual icons/badges for Linux distros (Ubuntu, Debian, Alpine, Arch) and cloud providers (AWS, GCP, Proxmox). | v1.5 |
 | `[ ]` | **Environment Color Badges & Production Safeguards** | Tag hosts with `PROD`, `STAGING`, `DEV` badges and optional confirm prompts for destructive commands. | v1.4 |
 | `[ ]` | **Custom Host Environment Variables** | Define custom environment variables preset per host or group. | v1.4 |
 

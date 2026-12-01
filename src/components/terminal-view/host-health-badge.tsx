@@ -13,6 +13,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  detectCloudBadgeFromHint,
+  detectOsBadgeFromLabel,
+} from "@/inventory/badges";
 import type { HostItem } from "@/inventory/types";
 import {
   calcUsagePercent,
@@ -132,6 +136,17 @@ export function HostHealthBadge({
       if (!mountedRef.current) return;
       setSnapshot(data);
       setError(null);
+      if (host && typeof window !== "undefined") {
+        const os = detectOsBadgeFromLabel(data.osLabel);
+        const cloud = detectCloudBadgeFromHint(data.cloudHint);
+        if (os || cloud) {
+          window.dispatchEvent(
+            new CustomEvent("foxinal:host-badges-detected", {
+              detail: { hostId: host.id, os, cloud },
+            }),
+          );
+        }
+      }
     } catch (err) {
       if (!mountedRef.current) return;
       setError(

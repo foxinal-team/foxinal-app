@@ -13,6 +13,7 @@ import dynamic from "next/dynamic";
 import {
   type PointerEvent as ReactPointerEvent,
   memo,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -286,6 +287,13 @@ export function SftpView({
 
   const sessionsRef = useRef<Set<string>>(new Set());
   const sudoPasswordsRef = useRef<Record<string, string>>({});
+  const getCachedSudoPassword = useCallback(
+    (sessionId: string) => sudoPasswordsRef.current[sessionId],
+    [],
+  );
+  const cacheSudoPassword = useCallback((sessionId: string, pw: string) => {
+    sudoPasswordsRef.current[sessionId] = pw;
+  }, []);
   const pendingDragRef = useRef<PendingDrag | null>(null);
   const dragUiRef = useRef<DragUi | null>(null);
   const ghostRef = useRef<HTMLDivElement | null>(null);
@@ -784,6 +792,8 @@ export function SftpView({
           onDragGrip={(entries, event) => beginEntryDrag("left", entries, event)}
           onStatus={setFeedback}
           onBlockingDialogChange={setLeftDialogOpen}
+          getCachedSudoPassword={getCachedSudoPassword}
+          onCacheSudoPassword={cacheSudoPassword}
           onOpenFile={(entry, connection) => {
             if (isImageFileName(entry.name)) {
               setActiveImage({ entry, connection });
@@ -817,6 +827,8 @@ export function SftpView({
           }
           onStatus={setFeedback}
           onBlockingDialogChange={setRightDialogOpen}
+          getCachedSudoPassword={getCachedSudoPassword}
+          onCacheSudoPassword={cacheSudoPassword}
           onOpenFile={(entry, connection) => {
             if (isImageFileName(entry.name)) {
               setActiveImage({ entry, connection });
@@ -861,6 +873,8 @@ export function SftpView({
           entry={activeEditor.entry}
           connection={activeEditor.connection}
           appTheme={appTheme}
+          getCachedSudoPassword={getCachedSudoPassword}
+          onCacheSudoPassword={cacheSudoPassword}
           onClose={() => setActiveEditor(null)}
           onSaved={() => {
             bumpRefresh(activeEditor.side);

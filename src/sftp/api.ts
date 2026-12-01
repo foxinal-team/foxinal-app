@@ -117,34 +117,61 @@ export async function sftpParentDir(path: string): Promise<string> {
   return invoke<string>("sftp_parent_dir", { path });
 }
 
+export type SftpSudoOptions = {
+  enabled: boolean;
+  password?: string;
+};
+
 export async function sftpMkdir(
   sessionId: string,
   path: string,
+  sudo?: SftpSudoOptions,
 ): Promise<void> {
-  await invoke("sftp_mkdir", { sessionId, path });
+  await invoke("sftp_mkdir", {
+    sessionId,
+    path,
+    ...(sudo?.enabled ? { sudo: true, sudoPassword: sudo.password } : {}),
+  });
 }
 
 export async function sftpCreateFile(
   sessionId: string,
   path: string,
+  sudo?: SftpSudoOptions,
 ): Promise<void> {
-  await invoke("sftp_create_file", { sessionId, path });
+  await invoke("sftp_create_file", {
+    sessionId,
+    path,
+    ...(sudo?.enabled ? { sudo: true, sudoPassword: sudo.password } : {}),
+  });
 }
 
 export async function sftpRemove(
   sessionId: string,
   path: string,
   isDir: boolean,
+  sudo?: SftpSudoOptions,
 ): Promise<void> {
-  await invoke("sftp_remove", { sessionId, path, isDir });
+  await invoke("sftp_remove", {
+    sessionId,
+    path,
+    isDir,
+    ...(sudo?.enabled ? { sudo: true, sudoPassword: sudo.password } : {}),
+  });
 }
 
 export async function sftpRename(
   sessionId: string,
   from: string,
   to: string,
+  sudo?: SftpSudoOptions,
 ): Promise<void> {
-  await invoke("sftp_rename", { sessionId, from, to });
+  await invoke("sftp_rename", {
+    sessionId,
+    from,
+    to,
+    ...(sudo?.enabled ? { sudo: true, sudoPassword: sudo.password } : {}),
+  });
 }
 
 export async function sftpReadTextFile(
@@ -175,8 +202,14 @@ export async function sftpWriteTextFile(
   sessionId: string,
   path: string,
   contents: string,
+  sudo?: SftpSudoOptions,
 ): Promise<void> {
-  await invoke("sftp_write_text_file", { sessionId, path, contents });
+  await invoke("sftp_write_text_file", {
+    sessionId,
+    path,
+    contents,
+    ...(sudo?.enabled ? { sudo: true, sudoPassword: sudo.password } : {}),
+  });
 }
 
 export async function fsGetProperties(

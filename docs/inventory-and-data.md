@@ -23,6 +23,10 @@ interface Host {
   notes?: string;
   order?: number;
   color?: string;
+  osBadge?: HostOsBadge;        // Manual override or "auto"
+  cloudBadge?: HostCloudBadge;  // Manual override, "auto", or "none"
+  detectedOs?: DetectedOsBadge; // Auto-detected on SSH connect
+  detectedCloud?: DetectedCloudBadge; // Auto-detected via local DMI/container probe
   createdAt: number;
   updatedAt: number;
 }

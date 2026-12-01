@@ -1,6 +1,7 @@
 import type { PointerEvent as ReactPointerEvent, RefObject } from "react";
 import {
   IconChevronRight,
+  IconDots,
   IconFileExport,
   IconFileImport,
   IconFolder,
@@ -18,6 +19,11 @@ import { GroupCard, HostCard } from "@/components/dashboard/_components/inventor
 import type { DropTarget } from "@/components/dashboard/use-inventory-drag";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   relativeLocationLabel,
   type GroupItem,
@@ -102,9 +108,9 @@ export function InventoryView({
 }: InventoryViewProps) {
   return (
     <section className="mt-5 flex min-h-0 flex-1 flex-col gap-4 motion-safe:animate-panel-rise">
-      <div className="flex flex-wrap md:flex-nowrap items-center justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="m-0 flex min-w-0 items-center gap-2 font-(family-name:--font-brand) text-[clamp(1.5rem,3.5vw,1.9rem)] leading-tight font-bold tracking-[-0.035em] text-ink">
+      <div className="flex items-center justify-between gap-2 sm:gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="m-0 flex min-w-0 items-center gap-2 font-(family-name:--font-brand) text-[clamp(1.25rem,3.5vw,1.9rem)] leading-tight font-bold tracking-[-0.035em] text-ink">
             {currentGroup ? (
               <>
                 <IconFolder
@@ -129,9 +135,50 @@ export function InventoryView({
           </h1>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="size-[var(--control-h)] bg-surface/70 backdrop-blur-[var(--blur-sm)] md:hidden"
+                aria-label="More connection actions"
+                title="More actions"
+              >
+                <IconDots {...iconProps} aria-hidden />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-48 p-1.5 text-xs">
+              <button
+                type="button"
+                className="flex w-full cursor-pointer items-center gap-2 rounded-sm border-0 bg-transparent px-2.5 py-1.5 text-left font-medium text-ink transition-colors hover:bg-surface-hover"
+                onClick={onCreateGroup}
+              >
+                <IconFolderPlus size={15} stroke={1.75} className="text-ink-muted" aria-hidden />
+                <span>New group</span>
+              </button>
+              <button
+                type="button"
+                className="flex w-full cursor-pointer items-center gap-2 rounded-sm border-0 bg-transparent px-2.5 py-1.5 text-left font-medium text-ink transition-colors hover:bg-surface-hover"
+                onClick={onOpenImport}
+              >
+                <IconFileImport size={15} stroke={1.75} className="text-ink-muted" aria-hidden />
+                <span>Import</span>
+              </button>
+              <button
+                type="button"
+                className="flex w-full cursor-pointer items-center gap-2 rounded-sm border-0 bg-transparent px-2.5 py-1.5 text-left font-medium text-ink transition-colors hover:bg-surface-hover"
+                onClick={onExport}
+              >
+                <IconFileExport size={15} stroke={1.75} className="text-ink-muted" aria-hidden />
+                <span>Export</span>
+              </button>
+            </PopoverContent>
+          </Popover>
+
           <div
-            className="inline-flex items-center gap-1.5 [&+&]:ml-0.5 [&+&]:border-l [&+&]:border-line [&+&]:pl-2.5"
+            className="hidden items-center gap-1.5 md:inline-flex"
             role="group"
             aria-label="Transfer"
           >
@@ -165,14 +212,14 @@ export function InventoryView({
             </Button>
           </div>
           <div
-            className="inline-flex items-center gap-1.5 [&+&]:ml-0.5 [&+&]:border-l [&+&]:border-line [&+&]:pl-2.5"
+            className="inline-flex items-center gap-1.5 md:[&+&]:ml-0.5 md:[&+&]:border-l md:[&+&]:border-line md:[&+&]:pl-2.5"
             role="group"
             aria-label="Create"
           >
             <Button
               type="button"
               variant="outline"
-              className="h-[var(--control-h)] bg-surface backdrop-blur-[var(--blur-sm)]"
+              className="hidden h-[var(--control-h)] bg-surface backdrop-blur-[var(--blur-sm)] md:inline-flex"
               onClick={onCreateGroup}
             >
               <IconFolderPlus {...iconProps} aria-hidden />
@@ -248,9 +295,9 @@ export function InventoryView({
         </nav>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <label
-          className="flex h-10 min-w-[min(100%,16rem)] flex-1 items-center gap-2 rounded-sm border border-line bg-[var(--field-bg)] px-2.5 focus-within:border-fox/45 focus-within:ring-[3px] focus-within:ring-[var(--ring)]"
+          className="flex h-10 min-w-[8rem] flex-1 items-center gap-2 rounded-sm border border-line bg-[var(--field-bg)] px-2.5 focus-within:border-fox/45 focus-within:ring-[3px] focus-within:ring-[var(--ring)]"
           htmlFor="inventory-search"
         >
           <IconSearch

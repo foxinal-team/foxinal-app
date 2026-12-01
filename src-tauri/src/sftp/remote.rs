@@ -4,6 +4,7 @@ use super::helpers::{
     guess_image_mime, join_remote, make_entry, parent_remote, path_name, remote_modified_secs,
     resolve_remote_home, shell_quote, sort_entries,
 };
+use super::transfer::{exec_sudo_simple, mkdir_remote_opts, remove_remote_opts, SudoOpts};
 use super::types::{
     ConnectResult, FileContentResult, FilePermissionsInfo, FsEntry, ImageContentResult,
 };
@@ -202,11 +203,14 @@ pub async fn sftp_mkdir(
     state: State<'_, SftpState>,
     session_id: String,
     path: String,
+    sudo: Option<bool>,
+    sudo_password: Option<String>,
 ) -> Result<(), String> {
     let live = take_session(&state, &session_id)?;
     let sid = session_id.clone();
+    let sudo_opts = SudoOpts::new(sudo.unwrap_or(false), sudo_password, &live.auth.password);
     let joined = tauri::async_runtime::spawn_blocking(move || {
-        let result = mkdir_remote(&live.session, &path);
+        let result = mkdir_remote_opts(&live.session, &path, &sudo_opts);
         (result, live)
     })
     .await
@@ -250,11 +254,14 @@ pub async fn sftp_create_file(
     state: State<'_, SftpState>,
     session_id: String,
     path: String,
+    sudo: Option<bool>,
+    sudo_password: Option<String>,
 ) -> Result<(), String> {
     let live = take_session(&state, &session_id)?;
     let sid = session_id.clone();
+    let sudo_opts = SudoOpts::new(sudo.unwrap_or(false), sudo_password, &live.auth.password);
     let joined = tauri::async_runtime::spawn_blocking(move || {
-        let result = create_file_remote(&live.session, &path);
+        let result = create_file_remote(&live.session, &path, &sudo_opts);
         (result, live)
     })
     .await
@@ -265,13 +272,21 @@ pub async fn sftp_create_file(
     result
 }
 
-fn create_file_remote(session: &Session, path: &str) -> Result<(), String> {
+fn create_file_remote(session: &Session, path: &str, sudo: &SudoOpts) -> Result<(), String> {
     let path = path.trim();
     if path.is_empty() || path == "/" {
         return Err("Invalid remote file path.".into());
     }
     assert_safe_remote_delete(path)
         .map_err(|_| "Refusing to create a file at that remote path.".to_string())?;
+
+    if sudo.enabled {
+        let cmd = format!(
+            "sh -c 'if [ -e \"$1\" ]; then echo \"A file or folder with that name already exists.\" >&2; exit 17; fi; : > \"$1\"' _ {}",
+            shell_quote(path)
+        );
+        return exec_sudo_simple(session, &cmd, sudo, "Failed to create remote file");
+    }
 
     let sftp = session
         .sftp()
@@ -307,11 +322,18 @@ pub async fn sftp_remove(
     session_id: String,
     path: String,
     is_dir: bool,
+    sudo: Option<bool>,
+    sudo_password: Option<String>,
 ) -> Result<(), String> {
     let live = take_session(&state, &session_id)?;
     let sid = session_id.clone();
+    let sudo_opts = SudoOpts::new(sudo.unwrap_or(false), sudo_password, &live.auth.password);
     let joined = tauri::async_runtime::spawn_blocking(move || {
-        let result = remove_remote(&live.session, &path, is_dir);
+        let result = if sudo_opts.enabled {
+            remove_remote_opts(&live.session, &path, &sudo_opts)
+        } else {
+            remove_remote(&live.session, &path, is_dir)
+        };
         (result, live)
     })
     .await
@@ -322,7 +344,7 @@ pub async fn sftp_remove(
     result
 }
 
-fn rename_remote(session: &Session, from: &str, to: &str) -> Result<(), String> {
+fn rename_remote(session: &Session, from: &str, to: &str, sudo: &SudoOpts) -> Result<(), String> {
     let from = from.trim();
     let to = to.trim();
     if from.is_empty() || to.is_empty() {
@@ -335,6 +357,9 @@ fn rename_remote(session: &Session, from: &str, to: &str) -> Result<(), String> 
     assert_safe_remote_delete(to)?;
 
     let cmd = format!("mv -- {} {}", shell_quote(from), shell_quote(to));
+    if sudo.enabled {
+        return exec_sudo_simple(session, &cmd, sudo, "Failed to rename");
+    }
     match exec_command(session, &cmd) {
         Ok((0, _)) => Ok(()),
         Ok((status, stderr)) => {
@@ -367,11 +392,14 @@ pub async fn sftp_rename(
     session_id: String,
     from: String,
     to: String,
+    sudo: Option<bool>,
+    sudo_password: Option<String>,
 ) -> Result<(), String> {
     let live = take_session(&state, &session_id)?;
     let sid = session_id.clone();
+    let sudo_opts = SudoOpts::new(sudo.unwrap_or(false), sudo_password, &live.auth.password);
     let joined = tauri::async_runtime::spawn_blocking(move || {
-        let result = rename_remote(&live.session, &from, &to);
+        let result = rename_remote(&live.session, &from, &to, &sudo_opts);
         (result, live)
     })
     .await
@@ -854,11 +882,14 @@ pub async fn sftp_write_text_file(
     session_id: String,
     path: String,
     contents: String,
+    sudo: Option<bool>,
+    sudo_password: Option<String>,
 ) -> Result<(), String> {
     let live = take_session(&state, &session_id)?;
     let sid = session_id.clone();
+    let sudo_opts = SudoOpts::new(sudo.unwrap_or(false), sudo_password, &live.auth.password);
     let joined = tauri::async_runtime::spawn_blocking(move || {
-        let result = write_text_remote(&live.session, &path, &contents);
+        let result = write_text_remote(&live.session, &path, &contents, &sudo_opts);
         (result, live)
     })
     .await
@@ -869,7 +900,12 @@ pub async fn sftp_write_text_file(
     result
 }
 
-fn write_text_remote(session: &Session, path: &str, contents: &str) -> Result<(), String> {
+fn write_text_remote(
+    session: &Session,
+    path: &str,
+    contents: &str,
+    sudo: &SudoOpts,
+) -> Result<(), String> {
     let path = path.trim();
     if path.is_empty() || path == "/" {
         return Err("Invalid remote file path.".into());
@@ -879,6 +915,32 @@ fn write_text_remote(session: &Session, path: &str, contents: &str) -> Result<()
     let sftp = session
         .sftp()
         .map_err(|e| format!("SFTP open failed: {e}"))?;
+
+    if sudo.enabled {
+        let ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        let stage_path = format!("/tmp/foxinal-sudo-write-{}-{ms}", std::process::id());
+        {
+            let mut file = sftp
+                .create(Path::new(&stage_path))
+                .map_err(|e| format!("Failed to stage remote file for sudo write: {e}"))?;
+            file.write_all(contents.as_bytes())
+                .map_err(|e| format!("Failed to write staged file: {e}"))?;
+            file.flush()
+                .map_err(|e| format!("Failed to flush staged file: {e}"))?;
+        }
+        let cmd = format!(
+            "sh -c 'cat -- \"$1\" > \"$2\"' _ {} {}",
+            shell_quote(&stage_path),
+            shell_quote(path)
+        );
+        let res = exec_sudo_simple(session, &cmd, sudo, "Failed to write remote file with sudo");
+        let _ = sftp.unlink(Path::new(&stage_path));
+        return res;
+    }
+
     let mut file = sftp
         .create(Path::new(path))
         .map_err(|e| format!("Failed to open remote file for writing: {e}"))?;

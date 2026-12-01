@@ -123,7 +123,7 @@ export function NameDialog({
       <DialogContent>
         <DialogHeader>
           {icon ? <DialogIcon>{icon}</DialogIcon> : null}
-          <div>
+          <div className="min-w-0 flex-1">
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{lede}</DialogDescription>
           </div>
