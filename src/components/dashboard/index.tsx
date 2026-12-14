@@ -205,11 +205,16 @@ export function Dashboard({
     handleSetActivePane,
   } = useSessionTabs(activateSessionView, returnToDashboard);
 
-  const { draggingId, dropTarget, beginPointerDrag } = useInventoryDrag({
+  const {
+    draggingId,
+    draggingItem,
+    dropTarget,
+    dragPointer,
+    dragArmed,
+    beginPointerDrag,
+  } = useInventoryDrag({
     items,
     moveItem,
-    openGroup,
-    goToRoot,
   });
 
   // Global keyboard shortcuts (Cmd+K palette, Cmd+, settings, Cmd+L lock, Cmd+T new local tab)
@@ -592,7 +597,10 @@ export function Dashboard({
             layout={layout}
             sortDir={sortDir}
             draggingId={draggingId}
+            draggingItem={draggingItem}
             dropTarget={dropTarget}
+            dragPointer={dragPointer}
+            dragArmed={dragArmed}
             onSearchChange={setSearchQuery}
             onSetLayout={setInventoryLayout}
             onToggleSort={toggleSortDir}

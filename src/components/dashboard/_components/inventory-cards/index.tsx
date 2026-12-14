@@ -50,6 +50,7 @@ type InventoryCardShellProps = {
   icon: ReactNode;
   iconBgClass: string;
   actions: ReactNode;
+  dropInvalid?: boolean;
   onActivate: () => void;
   onBeginDrag: (e: ReactPointerEvent) => void;
 };
@@ -58,6 +59,7 @@ function InventoryCardShell({
   layout,
   isDragging,
   isDropTarget = false,
+  dropInvalid = false,
   dropId,
   dropKind,
   title,
@@ -137,10 +139,15 @@ function InventoryCardShell({
   return (
     <div
       className={cn(
-        "group/card flex cursor-pointer select-none rounded-md border border-line bg-surface shadow-(--shadow-sm) backdrop-blur-[var(--blur-sm)] transition-[border-color,background-color,box-shadow,transform] duration-150 ease-[var(--ease-fox)] hover:-translate-y-px hover:border-fox/35 hover:bg-surface/90 active:scale-[0.99] focus-visible:border-fox/55 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "group/card flex cursor-pointer select-none rounded-md border border-line bg-surface shadow-(--shadow-sm) backdrop-blur-[var(--blur-sm)] transition-[border-color,background-color,box-shadow,transform,opacity] duration-150 ease-[var(--ease-fox)] hover:-translate-y-px hover:border-fox/35 hover:bg-surface/90 active:scale-[0.99] focus-visible:border-fox/55 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
         isGrid ? "flex-col items-stretch p-2" : "items-center gap-0.5 p-1",
-        isDragging && "opacity-45",
-        isDropTarget && "border-fox/50 bg-fox/8 outline outline-dashed outline-fox/40",
+        isDragging && "opacity-40 scale-[0.98]",
+        isDropTarget &&
+          !dropInvalid &&
+          "border-fox/55 bg-fox/10 outline outline-dashed outline-fox/45",
+        isDropTarget &&
+          dropInvalid &&
+          "border-destructive/45 bg-destructive/8 outline outline-dashed outline-destructive/40",
       )}
       role="listitem"
       tabIndex={0}
@@ -193,6 +200,7 @@ type GroupCardProps = {
   location: string | null;
   isDragging: boolean;
   isDropTarget: boolean;
+  dropInvalid?: boolean;
   onOpen: (groupId: string) => void;
   onRename: (group: GroupItem) => void;
   onExport: (group: GroupItem) => void;
@@ -206,6 +214,7 @@ export function GroupCard({
   location,
   isDragging,
   isDropTarget,
+  dropInvalid = false,
   onOpen,
   onRename,
   onExport,
@@ -222,6 +231,7 @@ export function GroupCard({
             layout={layout}
             isDragging={isDragging}
             isDropTarget={isDropTarget}
+            dropInvalid={dropInvalid}
             dropId={group.id}
             dropKind="group"
             title={`Double-click to open ${group.name}`}

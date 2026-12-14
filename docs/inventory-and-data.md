@@ -4,6 +4,19 @@ Foxinal manages hosts and nested groups in a tree hierarchy with drag-and-drop o
 
 ---
 
+## Inventory drag-and-drop
+
+Pointer-based rearrange (not HTML5 DnD — unreliable in Tauri WebKit):
+
+- **Start**: grip handle `onPointerDown` → arm after ~6px movement (avoids accidental drags)
+- **Targets**: group cards and breadcrumb crumbs (`[data-fox-drop]` / `data-fox-drop-kind`); resolved via `elementsFromPoint`
+- **Feedback**: floating ghost preview, valid (fox outline) vs invalid (destructive) highlights, `not-allowed` cursor on bad drops; breadcrumb rail stays visible while dragging (even at root) as a drop path
+- **Cancel**: Escape or pointercancel; release without a valid target is a no-op
+- **Drop**: `canMoveItem` gates self/descendant/name-clash/already-there; on success toast and **stay in the current folder** (item leaves the view — no auto-navigate into the destination)
+- **Hook**: `src/components/dashboard/use-inventory-drag.ts`; preview: `inventory-drag-preview`
+
+---
+
 ## Data Models (`src/inventory/types.ts`)
 
 ### 1. Host (`Host`)

@@ -412,6 +412,11 @@
     cursor: grabbing !important;
   }
 
+  body[data-fox-dragging][data-fox-drop-invalid],
+  body[data-fox-dragging][data-fox-drop-invalid] * {
+    cursor: not-allowed !important;
+  }
+
   button,
   input,
   textarea,

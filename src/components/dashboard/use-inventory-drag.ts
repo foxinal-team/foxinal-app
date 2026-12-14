@@ -1,26 +1,51 @@
-import { type PointerEvent as ReactPointerEvent, useRef, useState } from "react";
-import { canMoveItem, type InventoryItem } from "@/inventory/types";
+import {
+  type PointerEvent as ReactPointerEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { canMoveItem, findItem, type InventoryItem } from "@/inventory/types";
 import type { SaveResult } from "@/inventory/useInventory";
 import { toast } from "@/lib/toast";
 
 export type DropTarget =
-  | { kind: "group"; id: string }
-  | { kind: "crumb"; id: string | null };
+  | { kind: "group"; id: string; valid: boolean }
+  | { kind: "crumb"; id: string | null; valid: boolean };
+
+export type DragPointer = { x: number; y: number };
+
+const ARM_DISTANCE_PX = 6;
+const ARM_DISTANCE_SQ = ARM_DISTANCE_PX * ARM_DISTANCE_PX;
 
 /** Resolve inventory drop target under the pointer (pointer DnD — not HTML5). */
-function dropTargetFromPoint(x: number, y: number): DropTarget | null {
+function dropTargetFromPoint(
+  x: number,
+  y: number,
+  activeId: string,
+  items: InventoryItem[],
+): DropTarget | null {
   for (const el of document.elementsFromPoint(x, y)) {
     if (!(el instanceof Element)) continue;
+    if (el.closest("[data-fox-drag-preview]")) continue;
+
     const node = el.closest("[data-fox-drop]");
     if (!(node instanceof HTMLElement)) continue;
+
     const raw = node.getAttribute("data-fox-drop");
     if (raw === null) continue;
+
     const kindAttr = node.getAttribute("data-fox-drop-kind");
     if (kindAttr === "crumb") {
-      return { kind: "crumb", id: raw === "root" ? null : raw };
+      const id = raw === "root" ? null : raw;
+      const check = canMoveItem(items, activeId, id);
+      return { kind: "crumb", id, valid: check.ok };
     }
-    if (raw === "root") continue;
-    return { kind: "group", id: raw };
+
+    if (raw === "root" || raw === activeId) continue;
+
+    const check = canMoveItem(items, activeId, raw);
+    return { kind: "group", id: raw, valid: check.ok };
   }
   return null;
 }
@@ -28,54 +53,85 @@ function dropTargetFromPoint(x: number, y: number): DropTarget | null {
 type UseInventoryDragArgs = {
   items: InventoryItem[];
   moveItem: (itemId: string, newParentId: string | null) => SaveResult;
-  openGroup: (groupId: string) => void;
-  goToRoot: () => void;
 };
 
-export function useInventoryDrag({
-  items,
-  moveItem,
-  openGroup,
-  goToRoot,
-}: UseInventoryDragArgs) {
+export function useInventoryDrag({ items, moveItem }: UseInventoryDragArgs) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
+  const [dragPointer, setDragPointer] = useState<DragPointer | null>(null);
+  const [armed, setArmed] = useState(false);
+
   const draggingIdRef = useRef<string | null>(null);
-  const dragOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const dragOriginRef = useRef<DragPointer | null>(null);
   const dragArmedRef = useRef(false);
+  const dropTargetRef = useRef<DropTarget | null>(null);
+  const activePointerIdRef = useRef<number | null>(null);
+  const captureElRef = useRef<Element | null>(null);
 
   const itemsRef = useRef(items);
   const moveItemRef = useRef(moveItem);
-  const openGroupRef = useRef(openGroup);
-  const goToRootRef = useRef(goToRoot);
   itemsRef.current = items;
   moveItemRef.current = moveItem;
-  openGroupRef.current = openGroup;
-  goToRootRef.current = goToRoot;
+
+  const endDragSession = useCallback(() => {
+    const el = captureElRef.current;
+    const pid = activePointerIdRef.current;
+    if (el && pid !== null && "releasePointerCapture" in el) {
+      try {
+        (el as Element & { releasePointerCapture: (id: number) => void }).releasePointerCapture(
+          pid,
+        );
+      } catch {
+        /* already released */
+      }
+    }
+    captureElRef.current = null;
+    activePointerIdRef.current = null;
+    draggingIdRef.current = null;
+    dragOriginRef.current = null;
+    dragArmedRef.current = false;
+    dropTargetRef.current = null;
+    document.body.style.userSelect = "";
+    document.body.style.cursor = "";
+    delete document.body.dataset.foxDragging;
+    delete document.body.dataset.foxDropInvalid;
+    setDraggingId(null);
+    setDropTarget(null);
+    setDragPointer(null);
+    setArmed(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (draggingIdRef.current) endDragSession();
+    };
+  }, [endDragSession]);
 
   function beginPointerDrag(e: ReactPointerEvent, itemId: string) {
     if (e.button !== 0) return;
+    if (draggingIdRef.current) return;
+
     e.preventDefault();
     e.stopPropagation();
 
+    const target = e.currentTarget;
     draggingIdRef.current = itemId;
     dragOriginRef.current = { x: e.clientX, y: e.clientY };
     dragArmedRef.current = false;
-    setDraggingId(itemId);
-    setDropTarget(null);
-    const prevUserSelect = document.body.style.userSelect;
-    document.body.style.userSelect = "none";
-    document.body.dataset.foxDragging = "true";
+    dropTargetRef.current = null;
+    activePointerIdRef.current = e.pointerId;
+    captureElRef.current = target;
 
-    const cleanup = () => {
-      document.body.style.userSelect = prevUserSelect;
-      delete document.body.dataset.foxDragging;
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", finish);
-      window.removeEventListener("pointercancel", finish);
-    };
+    try {
+      target.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+
+    document.body.style.userSelect = "none";
 
     const onMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== activePointerIdRef.current) return;
       const activeId = draggingIdRef.current;
       if (!activeId) return;
 
@@ -83,38 +139,58 @@ export function useInventoryDrag({
       if (!dragArmedRef.current && origin) {
         const dx = ev.clientX - origin.x;
         const dy = ev.clientY - origin.y;
-        if (dx * dx + dy * dy < 25) return;
+        if (dx * dx + dy * dy < ARM_DISTANCE_SQ) return;
         dragArmedRef.current = true;
+        document.body.dataset.foxDragging = "true";
+        document.body.style.cursor = "grabbing";
+        setArmed(true);
+        setDraggingId(activeId);
       }
       if (!dragArmedRef.current) return;
 
-      const target = dropTargetFromPoint(ev.clientX, ev.clientY);
-      if (!target || (target.kind === "group" && target.id === activeId)) {
-        setDropTarget(null);
-        return;
+      setDragPointer({ x: ev.clientX, y: ev.clientY });
+      const next = dropTargetFromPoint(
+        ev.clientX,
+        ev.clientY,
+        activeId,
+        itemsRef.current,
+      );
+      dropTargetRef.current = next;
+      setDropTarget(next);
+      if (next && !next.valid) {
+        document.body.dataset.foxDropInvalid = "true";
+        document.body.style.cursor = "not-allowed";
+      } else {
+        delete document.body.dataset.foxDropInvalid;
+        document.body.style.cursor = "grabbing";
       }
-
-      const check = canMoveItem(itemsRef.current, activeId, target.id);
-      setDropTarget(check.ok ? target : null);
     };
 
     const finish = (ev: PointerEvent) => {
+      if (ev.pointerId !== activePointerIdRef.current) return;
+
       const activeId = draggingIdRef.current;
-      const armed = dragArmedRef.current;
-      const target = armed ? dropTargetFromPoint(ev.clientX, ev.clientY) : null;
+      const wasArmed = dragArmedRef.current;
+      const target =
+        wasArmed && activeId
+          ? dropTargetFromPoint(
+              ev.clientX,
+              ev.clientY,
+              activeId,
+              itemsRef.current,
+            )
+          : dropTargetRef.current;
 
-      draggingIdRef.current = null;
-      dragOriginRef.current = null;
-      dragArmedRef.current = false;
-      cleanup();
-      setDraggingId(null);
-      setDropTarget(null);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+      window.removeEventListener("keydown", onKeyDown);
+      endDragSession();
 
-      if (!activeId || !armed || !target) return;
-      if (target.kind === "group" && target.id === activeId) return;
+      if (!activeId || !wasArmed || !target || !target.valid) return;
 
       const newParentId = target.id;
-      const moved = itemsRef.current.find((item) => item.id === activeId);
+      const moved = findItem(itemsRef.current, activeId);
       const result = moveItemRef.current(activeId, newParentId);
       if (!result.ok) {
         toast.error(result.error);
@@ -124,20 +200,39 @@ export function useInventoryDrag({
       const dest =
         newParentId === null
           ? "All"
-          : (itemsRef.current.find((item) => item.id === newParentId)?.name ??
-            "group");
+          : (findItem(itemsRef.current, newParentId)?.name ?? "group");
       toast.success(
         moved ? `Moved “${moved.name}” into ${dest}.` : "Item moved.",
       );
+      /* Stay in the current folder (Finder-style) — item simply leaves this view. */
+    };
 
-      if (newParentId === null) goToRootRef.current();
-      else openGroupRef.current(newParentId);
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape") return;
+      ev.preventDefault();
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+      window.removeEventListener("keydown", onKeyDown);
+      endDragSession();
     };
 
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", finish);
     window.addEventListener("pointercancel", finish);
+    window.addEventListener("keydown", onKeyDown);
   }
 
-  return { draggingId, dropTarget, beginPointerDrag };
+  const draggingItem = draggingId
+    ? (findItem(items, draggingId) ?? null)
+    : null;
+
+  return {
+    draggingId,
+    draggingItem,
+    dropTarget,
+    dragPointer,
+    dragArmed: armed,
+    beginPointerDrag,
+  };
 }

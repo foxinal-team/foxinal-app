@@ -16,7 +16,11 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import { GroupCard, HostCard } from "@/components/dashboard/_components/inventory-cards";
-import type { DropTarget } from "@/components/dashboard/use-inventory-drag";
+import { InventoryDragPreview } from "@/components/dashboard/_components/inventory-drag-preview";
+import type {
+  DragPointer,
+  DropTarget,
+} from "@/components/dashboard/use-inventory-drag";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -50,7 +54,10 @@ type InventoryViewProps = {
   layout: InventoryLayout;
   sortDir: InventorySort;
   draggingId: string | null;
+  draggingItem: InventoryItem | null;
   dropTarget: DropTarget | null;
+  dragPointer: DragPointer | null;
+  dragArmed: boolean;
   onSearchChange: (value: string) => void;
   onSetLayout: (layout: InventoryLayout) => void;
   onToggleSort: () => void;
@@ -86,7 +93,10 @@ export function InventoryView({
   layout,
   sortDir,
   draggingId,
+  draggingItem,
   dropTarget,
+  dragPointer,
+  dragArmed,
   onSearchChange,
   onSetLayout,
   onToggleSort,
@@ -237,61 +247,81 @@ export function InventoryView({
         </div>
       </div>
 
-      {breadcrumbs.length > 0 || dropTarget !== null ? (
+      {breadcrumbs.length > 0 || dragArmed ? (
         <nav
-          className="inline-flex w-fit flex-wrap items-center gap-0.5 rounded-sm border border-line/70 bg-surface/60 px-1.5 py-0.5 text-[0.8125rem] backdrop-blur-[var(--blur-sm)]"
+          className={cn(
+            "inline-flex w-fit max-w-full flex-wrap items-center gap-0.5 rounded-sm border px-1.5 py-0.5 text-[0.8125rem] backdrop-blur-[var(--blur-sm)] transition-[border-color,background-color,box-shadow] duration-150",
+            dragArmed
+              ? "border-fox/35 bg-fox/8 shadow-(--shadow-sm)"
+              : "border-line/70 bg-surface/60",
+          )}
           aria-label="Group path"
         >
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className={cn(
-            "h-auto rounded-xs px-1.5 py-1 font-semibold shadow-none",
-            breadcrumbs.length === 0
-              ? "text-fox hover:bg-transparent hover:text-fox"
-              : "text-ink-muted hover:bg-foreground/5 hover:text-ink",
-            dropTarget?.kind === "crumb" &&
-              dropTarget.id === null &&
-              "bg-fox/12 text-fox outline outline-dashed outline-fox/50 hover:bg-fox/12 hover:text-fox",
-          )}
-          data-fox-drop="root"
-          data-fox-drop-kind="crumb"
-          onClick={onGoToRoot}
-          title="Drop here to move to All"
-        >
-          All
-        </Button>
-        {breadcrumbs.map((crumb, index) => (
-          <span key={crumb.id} className="inline-flex items-center gap-0.5">
-            <IconChevronRight
-              className="shrink-0 text-ink-muted opacity-55"
-              size={14}
-              stroke={1.75}
-              aria-hidden
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className={cn(
-                "h-auto rounded-xs px-1.5 py-1 font-semibold shadow-none",
-                index === breadcrumbs.length - 1
-                  ? "text-fox hover:bg-transparent hover:text-fox"
-                  : "text-ink-muted hover:bg-foreground/5 hover:text-ink",
-                dropTarget?.kind === "crumb" &&
-                  dropTarget.id === crumb.id &&
-                  "bg-fox/12 text-fox outline outline-dashed outline-fox/50 hover:bg-fox/12 hover:text-fox",
-              )}
-              data-fox-drop={crumb.id}
-              data-fox-drop-kind="crumb"
-              onClick={() => onGoToGroup(crumb.id)}
-              title={`Drop here to move into “${crumb.name}”`}
-            >
-              {crumb.name}
-            </Button>
-          </span>
-        ))}
+          {dragArmed ? (
+            <span className="mr-1 px-1 text-[0.68rem] font-semibold tracking-wide text-fox">
+              Drop into
+            </span>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={cn(
+              "h-auto rounded-xs px-1.5 py-1 font-semibold shadow-none",
+              breadcrumbs.length === 0
+                ? "text-fox hover:bg-transparent hover:text-fox"
+                : "text-ink-muted hover:bg-foreground/5 hover:text-ink",
+              dropTarget?.kind === "crumb" &&
+                dropTarget.id === null &&
+                dropTarget.valid &&
+                "bg-fox/15 text-fox outline outline-dashed outline-fox/50 hover:bg-fox/15 hover:text-fox",
+              dropTarget?.kind === "crumb" &&
+                dropTarget.id === null &&
+                !dropTarget.valid &&
+                "bg-destructive/10 text-destructive outline outline-dashed outline-destructive/40",
+            )}
+            data-fox-drop="root"
+            data-fox-drop-kind="crumb"
+            onClick={onGoToRoot}
+            title="Drop here to move to All"
+          >
+            All
+          </Button>
+          {breadcrumbs.map((crumb, index) => (
+            <span key={crumb.id} className="inline-flex items-center gap-0.5">
+              <IconChevronRight
+                className="shrink-0 text-ink-muted opacity-55"
+                size={14}
+                stroke={1.75}
+                aria-hidden
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className={cn(
+                  "h-auto rounded-xs px-1.5 py-1 font-semibold shadow-none",
+                  index === breadcrumbs.length - 1
+                    ? "text-fox hover:bg-transparent hover:text-fox"
+                    : "text-ink-muted hover:bg-foreground/5 hover:text-ink",
+                  dropTarget?.kind === "crumb" &&
+                    dropTarget.id === crumb.id &&
+                    dropTarget.valid &&
+                    "bg-fox/15 text-fox outline outline-dashed outline-fox/50 hover:bg-fox/15 hover:text-fox",
+                  dropTarget?.kind === "crumb" &&
+                    dropTarget.id === crumb.id &&
+                    !dropTarget.valid &&
+                    "bg-destructive/10 text-destructive outline outline-dashed outline-destructive/40",
+                )}
+                data-fox-drop={crumb.id}
+                data-fox-drop-kind="crumb"
+                onClick={() => onGoToGroup(crumb.id)}
+                title={`Drop here to move into “${crumb.name}”`}
+              >
+                {crumb.name}
+              </Button>
+            </span>
+          ))}
         </nav>
       ) : null}
 
@@ -486,7 +516,14 @@ export function InventoryView({
               layout={layout}
               location={subtitle}
               isDragging={draggingId === group.id}
-              isDropTarget={dropTarget?.kind === "group" && dropTarget.id === group.id}
+              isDropTarget={
+                dropTarget?.kind === "group" && dropTarget.id === group.id
+              }
+              dropInvalid={
+                dropTarget?.kind === "group" &&
+                dropTarget.id === group.id &&
+                !dropTarget.valid
+              }
               onOpen={onOpenGroup}
               onRename={onRenameGroup}
               onExport={onExportItem}
@@ -517,6 +554,14 @@ export function InventoryView({
           />
         ))}
       </div>
+
+      {dragArmed && draggingItem && dragPointer ? (
+        <InventoryDragPreview
+          item={draggingItem}
+          pointer={dragPointer}
+          dropValid={dropTarget ? dropTarget.valid : null}
+        />
+      ) : null}
     </section>
   );
 }
