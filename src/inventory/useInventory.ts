@@ -3,13 +3,14 @@ import { loadInventory } from "./store";
 import { saveInventoryState } from "@/security/vault";
 import {
   breadcrumbPath,
-  canMoveItem,
+  canMoveItems,
   childrenOf,
   collectSubtreeIds,
   createId,
   findItem,
   nextCopyName,
   normalizeHostInput,
+  selectionMoveRoots,
   siblingNameExists,
   type HostInput,
   type HostItem,
@@ -17,6 +18,12 @@ import {
 } from "./types";
 
 export type SaveResult = { ok: true } | { ok: false; error: string };
+
+export type MoveUndo = { id: string; previousParentId: string | null };
+
+export type MoveItemsResult =
+  | { ok: true; undos: MoveUndo[] }
+  | { ok: false; error: string };
 
 export function useInventory(
   vaultKey: CryptoKey | null = null,
@@ -174,15 +181,33 @@ export function useInventory(
     return true;
   }
 
-  function moveItem(itemId: string, newParentId: string | null): SaveResult {
-    const check = canMoveItem(items, itemId, newParentId);
+  function moveItems(
+    itemIds: readonly string[],
+    newParentId: string | null,
+  ): MoveItemsResult {
+    const check = canMoveItems(items, itemIds, newParentId);
     if (!check.ok) return check;
+
+    const roots = selectionMoveRoots(items, itemIds).filter(
+      (id) => findItem(items, id)?.parentId !== newParentId,
+    );
+    const undos: MoveUndo[] = roots.map((id) => ({
+      id,
+      previousParentId: findItem(items, id)?.parentId ?? null,
+    }));
+    const rootSet = new Set(roots);
 
     setItems((prev) =>
       prev.map((item) =>
-        item.id === itemId ? { ...item, parentId: newParentId } : item,
+        rootSet.has(item.id) ? { ...item, parentId: newParentId } : item,
       ),
     );
+    return { ok: true, undos };
+  }
+
+  function moveItem(itemId: string, newParentId: string | null): SaveResult {
+    const result = moveItems([itemId], newParentId);
+    if (!result.ok) return result;
     return { ok: true };
   }
 
@@ -220,6 +245,7 @@ export function useInventory(
     deleteGroup,
     deleteHost,
     moveItem,
+    moveItems,
     replaceItems,
     openGroup,
     goToRoot,

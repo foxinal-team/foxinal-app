@@ -7,10 +7,12 @@ import type {
 import {
   IconChevronRight,
   IconCopy,
+  IconCut,
   IconFileExport,
   IconFolder,
   IconFolderOpen,
   IconFolderShare,
+  IconFolders,
   IconGripVertical,
   IconPencil,
   IconPlugConnected,
@@ -39,7 +41,9 @@ const typeIcon = { size: 20, stroke: 1.75 } as const;
 type InventoryCardShellProps = {
   layout: InventoryLayout;
   isDragging: boolean;
+  isSelected?: boolean;
   isDropTarget?: boolean;
+  dropInvalid?: boolean;
   dropId?: string;
   dropKind?: "group";
   title: string;
@@ -50,14 +54,15 @@ type InventoryCardShellProps = {
   icon: ReactNode;
   iconBgClass: string;
   actions: ReactNode;
-  dropInvalid?: boolean;
   onActivate: () => void;
+  onSelectClick: (e: ReactMouseEvent) => void;
   onBeginDrag: (e: ReactPointerEvent) => void;
 };
 
 function InventoryCardShell({
   layout,
   isDragging,
+  isSelected = false,
   isDropTarget = false,
   dropInvalid = false,
   dropId,
@@ -71,6 +76,7 @@ function InventoryCardShell({
   iconBgClass,
   actions,
   onActivate,
+  onSelectClick,
   onBeginDrag,
 }: InventoryCardShellProps) {
   const isGrid = layout === "grid";
@@ -88,7 +94,10 @@ function InventoryCardShell({
       )}
     >
       <span
-        className={cn("grid size-9 shrink-0 place-items-center rounded-sm", iconBgClass)}
+        className={cn(
+          "grid size-9 shrink-0 place-items-center rounded-sm",
+          iconBgClass,
+        )}
         aria-hidden
       >
         {icon}
@@ -100,9 +109,13 @@ function InventoryCardShell({
           </span>
           {badges}
         </span>
-        <span className="truncate text-[0.9rem] font-bold text-ink">{itemName}</span>
+        <span className="truncate text-[0.9rem] font-bold text-ink">
+          {itemName}
+        </span>
         {subtitle ? (
-          <span className="truncate text-[0.75rem] text-ink-muted">{subtitle}</span>
+          <span className="truncate text-[0.75rem] text-ink-muted">
+            {subtitle}
+          </span>
         ) : null}
       </span>
       {dropKind === "group" ? (
@@ -141,6 +154,9 @@ function InventoryCardShell({
       className={cn(
         "group/card flex cursor-pointer select-none rounded-md border border-line bg-surface shadow-(--shadow-sm) backdrop-blur-[var(--blur-sm)] transition-[border-color,background-color,box-shadow,transform,opacity] duration-150 ease-[var(--ease-fox)] hover:-translate-y-px hover:border-fox/35 hover:bg-surface/90 active:scale-[0.99] focus-visible:border-fox/55 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
         isGrid ? "flex-col items-stretch p-2" : "items-center gap-0.5 p-1",
+        isSelected &&
+          !isDropTarget &&
+          "border-fox/45 bg-fox/8 ring-1 ring-fox/25",
         isDragging && "opacity-40 scale-[0.98]",
         isDropTarget &&
           !dropInvalid &&
@@ -151,10 +167,15 @@ function InventoryCardShell({
       )}
       role="listitem"
       tabIndex={0}
+      aria-selected={isSelected}
       data-fox-drop={dropId}
       data-fox-drop-kind={dropKind}
       title={title}
       aria-label={title}
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest("[data-fox-card-action]")) return;
+        onSelectClick(e);
+      }}
       onDoubleClick={activateUnlessAction}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -194,18 +215,58 @@ function InventoryCardShell({
   );
 }
 
+type MoveMenuProps = {
+  canPaste?: boolean;
+  onCut: () => void;
+  onMoveTo: () => void;
+  onPaste?: () => void;
+};
+
+function MoveMenuItems({
+  canPaste = false,
+  onCut,
+  onMoveTo,
+  onPaste,
+}: MoveMenuProps) {
+  return (
+    <>
+      <ContextMenuItem onSelect={onCut}>
+        <IconCut size={15} stroke={1.75} aria-hidden />
+        Cut
+      </ContextMenuItem>
+      {onPaste ? (
+        <ContextMenuItem disabled={!canPaste} onSelect={onPaste}>
+          <IconFolders size={15} stroke={1.75} aria-hidden />
+          Paste into
+        </ContextMenuItem>
+      ) : null}
+      <ContextMenuItem onSelect={onMoveTo}>
+        <IconFolderShare size={15} stroke={1.75} aria-hidden />
+        Move to…
+      </ContextMenuItem>
+    </>
+  );
+}
+
 type GroupCardProps = {
   group: GroupItem;
   layout: InventoryLayout;
   location: string | null;
   isDragging: boolean;
+  isSelected: boolean;
   isDropTarget: boolean;
   dropInvalid?: boolean;
+  dropReason?: string;
+  canPaste: boolean;
   onOpen: (groupId: string) => void;
   onRename: (group: GroupItem) => void;
   onExport: (group: GroupItem) => void;
   onDelete: (group: GroupItem) => void;
+  onSelectClick: (e: ReactMouseEvent, id: string) => void;
   onBeginDrag: (e: ReactPointerEvent, id: string) => void;
+  onCut: (id: string) => void;
+  onPasteInto: (groupId: string) => void;
+  onMoveTo: (id: string) => void;
 };
 
 export function GroupCard({
@@ -213,15 +274,28 @@ export function GroupCard({
   layout,
   location,
   isDragging,
+  isSelected,
   isDropTarget,
   dropInvalid = false,
+  dropReason,
+  canPaste,
   onOpen,
   onRename,
   onExport,
   onDelete,
+  onSelectClick,
   onBeginDrag,
+  onCut,
+  onPasteInto,
+  onMoveTo,
 }: GroupCardProps) {
   const btnSize = layout === "grid" ? "size-7" : "size-8";
+  const dropTitle =
+    isDropTarget && dropInvalid && dropReason
+      ? dropReason
+      : isDropTarget && !dropInvalid
+        ? `Drop to move into “${group.name}”`
+        : `Double-click to open ${group.name}`;
 
   return (
     <ContextMenu>
@@ -230,17 +304,19 @@ export function GroupCard({
           <InventoryCardShell
             layout={layout}
             isDragging={isDragging}
+            isSelected={isSelected}
             isDropTarget={isDropTarget}
             dropInvalid={dropInvalid}
             dropId={group.id}
             dropKind="group"
-            title={`Double-click to open ${group.name}`}
+            title={dropTitle}
             itemName={group.name}
             badgeLabel="Group"
             subtitle={location}
             icon={<IconFolder {...typeIcon} />}
             iconBgClass="bg-leaf/12 text-[var(--leaf)]"
             onActivate={() => onOpen(group.id)}
+            onSelectClick={(e) => onSelectClick(e, group.id)}
             onBeginDrag={(e) => onBeginDrag(e, group.id)}
             actions={
               <>
@@ -285,11 +361,19 @@ export function GroupCard({
           />
         </div>
       </ContextMenuTrigger>
-      <ContextMenuContent className="w-48">
+      <ContextMenuContent className="w-52">
         <ContextMenuItem onSelect={() => onOpen(group.id)}>
           <IconFolderOpen size={15} stroke={1.75} aria-hidden />
           Open folder
         </ContextMenuItem>
+        <ContextMenuSeparator />
+        <MoveMenuItems
+          canPaste={canPaste}
+          onCut={() => onCut(group.id)}
+          onPaste={() => onPasteInto(group.id)}
+          onMoveTo={() => onMoveTo(group.id)}
+        />
+        <ContextMenuSeparator />
         <ContextMenuItem onSelect={() => onRename(group)}>
           <IconPencil size={15} stroke={1.75} aria-hidden />
           Rename
@@ -316,13 +400,17 @@ type HostCardProps = {
   layout: InventoryLayout;
   location: string | null;
   isDragging: boolean;
+  isSelected: boolean;
   onConnect: (host: HostItem) => void;
   onOpenSftp: (host: HostItem) => void;
   onDuplicate: (host: HostItem) => void;
   onEdit: (host: HostItem) => void;
   onExport: (host: HostItem) => void;
   onDelete: (host: HostItem) => void;
+  onSelectClick: (e: ReactMouseEvent, id: string) => void;
   onBeginDrag: (e: ReactPointerEvent, id: string) => void;
+  onCut: (id: string) => void;
+  onMoveTo: (id: string) => void;
 };
 
 export function HostCard({
@@ -330,16 +418,22 @@ export function HostCard({
   layout,
   location,
   isDragging,
+  isSelected,
   onConnect,
   onOpenSftp,
   onDuplicate,
   onEdit,
   onExport,
   onDelete,
+  onSelectClick,
   onBeginDrag,
+  onCut,
+  onMoveTo,
 }: HostCardProps) {
   const btnSize = layout === "grid" ? "size-7" : "size-8";
-  const meta = location ? `${location} · ${hostSummary(host)}` : hostSummary(host);
+  const meta = location
+    ? `${location} · ${hostSummary(host)}`
+    : hostSummary(host);
 
   return (
     <ContextMenu>
@@ -348,6 +442,7 @@ export function HostCard({
           <InventoryCardShell
             layout={layout}
             isDragging={isDragging}
+            isSelected={isSelected}
             title={`Double-click to connect to ${host.name}`}
             itemName={host.name}
             badgeLabel="Host"
@@ -361,6 +456,7 @@ export function HostCard({
             icon={<HostOsIcon host={host} {...typeIcon} />}
             iconBgClass="bg-fox/12 text-fox"
             onActivate={() => onConnect(host)}
+            onSelectClick={(e) => onSelectClick(e, host.id)}
             onBeginDrag={(e) => onBeginDrag(e, host.id)}
             actions={
               <>
@@ -416,7 +512,7 @@ export function HostCard({
           />
         </div>
       </ContextMenuTrigger>
-      <ContextMenuContent className="w-48">
+      <ContextMenuContent className="w-52">
         <ContextMenuItem onSelect={() => onConnect(host)}>
           <IconPlugConnected size={15} stroke={1.75} aria-hidden />
           Connect SSH
@@ -425,6 +521,11 @@ export function HostCard({
           <IconFolderShare size={15} stroke={1.75} aria-hidden />
           Open SFTP
         </ContextMenuItem>
+        <ContextMenuSeparator />
+        <MoveMenuItems
+          onCut={() => onCut(host.id)}
+          onMoveTo={() => onMoveTo(host.id)}
+        />
         <ContextMenuSeparator />
         <ContextMenuItem onSelect={() => onDuplicate(host)}>
           <IconCopy size={15} stroke={1.75} aria-hidden />

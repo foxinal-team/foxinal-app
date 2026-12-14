@@ -93,7 +93,7 @@
 
 | Status | Feature | Description | Target |
 | :---: | :--- | :--- | :--- |
-| `[x]` | **Nested Group Hierarchy & Drag-to-Move** | Organize hosts into nested folders with breadcrumb navigation and pointer drag-to-move (preview, valid/invalid targets, stay-in-folder). | v1.0 |
+| `[x]` | **Nested Group Hierarchy & Drag-to-Move** | Nested folders + pointer drag (multi-select, hover-open, edge-scroll, Undo, Cut/Paste / Move to…). | v1.0 |
 | `[x]` | **Live Search & Instant Filtering** | Real-time search with group-aware location badges and keyboard shortcut (`Cmd/Ctrl + F`). | v1.0 |
 | `[x]` | **List & Adaptive Grid Views** | Switch between high-density list and structured card grid views. | v1.1 |
 | `[x]` | **JSON Export & Import** | Full inventory export and safe merging into root or sub-groups. | v1.0 |

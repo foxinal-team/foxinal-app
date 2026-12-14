@@ -8,12 +8,16 @@ Foxinal manages hosts and nested groups in a tree hierarchy with drag-and-drop o
 
 Pointer-based rearrange (not HTML5 DnD — unreliable in Tauri WebKit):
 
-- **Start**: grip handle `onPointerDown` → arm after ~6px movement (avoids accidental drags)
-- **Targets**: group cards and breadcrumb crumbs (`[data-fox-drop]` / `data-fox-drop-kind`); resolved via `elementsFromPoint`
-- **Feedback**: floating ghost preview, valid (fox outline) vs invalid (destructive) highlights, `not-allowed` cursor on bad drops; breadcrumb rail stays visible while dragging (even at root) as a drop path
-- **Cancel**: Escape or pointercancel; release without a valid target is a no-op
-- **Drop**: `canMoveItem` gates self/descendant/name-clash/already-there; on success toast and **stay in the current folder** (item leaves the view — no auto-navigate into the destination)
-- **Hook**: `src/components/dashboard/use-inventory-drag.ts`; preview: `inventory-drag-preview`
+- **Start**: grip handle `onPointerDown` → arm after ~6px; multi-select drag moves selection roots (`selectionMoveRoots`)
+- **Select**: click selects; ⌘/Ctrl+click toggles; Shift+click ranges; ⌘/Ctrl+A selects visible; Escape clears
+- **Targets**: group cards, breadcrumb crumbs, and empty area of the current folder (`[data-fox-drop]`); resolved via `elementsFromPoint`
+- **Feedback**: floating ghost (+ count badge), valid/invalid outlines, `title` reason on invalid targets, `not-allowed` cursor; breadcrumb rail while dragging
+- **Hover-open**: hold ~1.1s over a valid group card to open it (then drop into empty space / crumbs)
+- **Edge scroll**: pointer near top/bottom of `[data-fox-inventory-scroll]` auto-scrolls
+- **Cancel**: Escape or pointercancel; invalid release is a no-op
+- **Drop / paste / Move to…**: `canMoveItems` gates; success toast with **Undo**; stay in current folder (Finder-style)
+- **Keyboard / menu**: Cut (⌘/Ctrl+X), Paste (⌘/Ctrl+V into current folder), context **Cut / Paste into / Move to…**
+- **Hook**: `use-inventory-drag.ts`; dialog: `inventory/move-to-dialog`
 
 ---
 

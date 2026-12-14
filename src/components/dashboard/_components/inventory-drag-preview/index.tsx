@@ -10,6 +10,7 @@ type InventoryDragPreviewProps = {
   item: InventoryItem;
   pointer: DragPointer;
   dropValid: boolean | null;
+  count?: number;
 };
 
 /** Floating ghost that follows the pointer while rearranging inventory. */
@@ -17,6 +18,7 @@ export function InventoryDragPreview({
   item,
   pointer,
   dropValid,
+  count = 1,
 }: InventoryDragPreviewProps) {
   if (typeof document === "undefined") return null;
 
@@ -39,7 +41,7 @@ export function InventoryDragPreview({
     >
       <span
         className={cn(
-          "grid size-7 shrink-0 place-items-center rounded-sm",
+          "relative grid size-7 shrink-0 place-items-center rounded-sm",
           isGroup ? "bg-leaf/12 text-[var(--leaf)]" : "bg-fox/12 text-fox",
         )}
       >
@@ -48,8 +50,15 @@ export function InventoryDragPreview({
         ) : (
           <IconServer size={15} stroke={1.75} />
         )}
+        {count > 1 ? (
+          <span className="absolute -top-1.5 -right-1.5 grid min-w-4 place-items-center rounded-full bg-fox px-1 text-[0.65rem] font-bold leading-none text-white">
+            {count > 99 ? "99+" : count}
+          </span>
+        ) : null}
       </span>
-      <span className="truncate text-[0.8125rem] font-semibold">{item.name}</span>
+      <span className="truncate text-[0.8125rem] font-semibold">
+        {count > 1 ? `${count} items` : item.name}
+      </span>
     </div>,
     document.body,
   );

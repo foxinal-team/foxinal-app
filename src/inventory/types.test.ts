@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   breadcrumbPath,
   canMoveItem,
+  canMoveItems,
   childrenOf,
   collectSubtreeIds,
   defaultHostInput,
@@ -13,6 +14,7 @@ import {
   nextCopyName,
   normalizeHostInput,
   relativeLocationLabel,
+  selectionMoveRoots,
   siblingNameExists,
   type GroupItem,
   type HostItem,
@@ -254,6 +256,33 @@ describe("inventory types helpers", () => {
 
       const resToRoot = canMoveItem(items, "host-1", null);
       expect(resToRoot.ok).toBe(true);
+    });
+  });
+
+  describe("selectionMoveRoots & canMoveItems", () => {
+    it("skips nested selected items when a parent is selected", () => {
+      expect(
+        selectionMoveRoots(items, ["group-prod", "group-db", "host-1"]),
+      ).toEqual(["group-prod"]);
+    });
+
+    it("allows multi-move when every root can land in the destination", () => {
+      const res = canMoveItems(items, ["host-1", "host-2"], "group-prod");
+      // host-1 is already under group-db; host-2 at root — host-1 parent is group-db
+      // Moving both into group-prod: host-1 ok, host-2 ok
+      expect(res.ok).toBe(true);
+    });
+
+    it("rejects multi-move into a selected group's descendant", () => {
+      const res = canMoveItems(items, ["group-prod"], "group-db");
+      expect(res.ok).toBe(false);
+    });
+
+    it("treats already-there-only selection as invalid", () => {
+      const res = canMoveItems(items, ["host-1"], "group-db");
+      expect(res.ok).toBe(false);
+      if (res.ok) throw new Error("expected failure");
+      expect(res.error).toBe("Already in that folder.");
     });
   });
 

@@ -1,4 +1,8 @@
-import type { PointerEvent as ReactPointerEvent, RefObject } from "react";
+import type {
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+  RefObject,
+} from "react";
 import {
   IconChevronRight,
   IconDots,
@@ -22,6 +26,12 @@ import type {
   DropTarget,
 } from "@/components/dashboard/use-inventory-drag";
 import { Button } from "@/components/ui/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -53,11 +63,14 @@ type InventoryViewProps = {
   searchInputRef: RefObject<HTMLInputElement | null>;
   layout: InventoryLayout;
   sortDir: InventorySort;
-  draggingId: string | null;
+  draggingIds: readonly string[];
   draggingItem: InventoryItem | null;
+  dragCount: number;
   dropTarget: DropTarget | null;
   dragPointer: DragPointer | null;
   dragArmed: boolean;
+  selectedIds: readonly string[];
+  canPaste: boolean;
   onSearchChange: (value: string) => void;
   onSetLayout: (layout: InventoryLayout) => void;
   onToggleSort: () => void;
@@ -75,7 +88,13 @@ type InventoryViewProps = {
   onEditHost: (host: HostItem) => void;
   onExportItem: (item: InventoryItem) => void;
   onDeleteItem: (item: InventoryItem) => void;
+  onSelectClick: (e: ReactMouseEvent, itemId: string) => void;
+  onClearSelection: () => void;
   onBeginDrag: (e: ReactPointerEvent, itemId: string) => void;
+  onCut: (id: string) => void;
+  onPasteIntoCurrent: () => void;
+  onPasteIntoGroup: (groupId: string) => void;
+  onMoveTo: (id: string) => void;
 };
 
 export function InventoryView({
@@ -92,11 +111,14 @@ export function InventoryView({
   searchInputRef,
   layout,
   sortDir,
-  draggingId,
+  draggingIds,
   draggingItem,
+  dragCount,
   dropTarget,
   dragPointer,
   dragArmed,
+  selectedIds,
+  canPaste,
   onSearchChange,
   onSetLayout,
   onToggleSort,
@@ -114,8 +136,16 @@ export function InventoryView({
   onEditHost,
   onExportItem,
   onDeleteItem,
+  onSelectClick,
+  onClearSelection,
   onBeginDrag,
+  onCut,
+  onPasteIntoCurrent,
+  onPasteIntoGroup,
+  onMoveTo,
 }: InventoryViewProps) {
+  const selectedSet = new Set(selectedIds);
+  const draggingSet = new Set(draggingIds);
   return (
     <section className="mt-4 flex min-h-0 flex-1 flex-col gap-4 motion-safe:animate-panel-rise">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 sm:gap-x-4">
@@ -283,7 +313,13 @@ export function InventoryView({
             data-fox-drop="root"
             data-fox-drop-kind="crumb"
             onClick={onGoToRoot}
-            title="Drop here to move to All"
+            title={
+              dropTarget?.kind === "crumb" &&
+              dropTarget.id === null &&
+              dropTarget.reason
+                ? dropTarget.reason
+                : "Drop here to move to All"
+            }
           >
             All
           </Button>
@@ -316,7 +352,13 @@ export function InventoryView({
                 data-fox-drop={crumb.id}
                 data-fox-drop-kind="crumb"
                 onClick={() => onGoToGroup(crumb.id)}
-                title={`Drop here to move into “${crumb.name}”`}
+                title={
+                  dropTarget?.kind === "crumb" &&
+                  dropTarget.id === crumb.id &&
+                  dropTarget.reason
+                    ? dropTarget.reason
+                    : `Drop here to move into “${crumb.name}”`
+                }
               >
                 {crumb.name}
               </Button>
@@ -436,8 +478,13 @@ export function InventoryView({
         </div>
       </div>
 
+      <ContextMenu>
+      <ContextMenuTrigger asChild>
       <div
         key={currentGroupId ?? "root"}
+        data-fox-inventory-scroll=""
+        data-fox-drop={currentGroupId ?? "root"}
+        data-fox-drop-kind="crumb"
         className={cn(
           "min-h-0 flex-1 overflow-auto p-0.5 [scrollbar-width:thin] motion-safe:animate-settings-panel-in",
           !hasAnyChildren || !hasVisibleItems
@@ -445,9 +492,30 @@ export function InventoryView({
             : layout === "grid"
               ? "grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2 content-start"
               : "flex flex-col gap-1",
-          draggingId && "select-none",
+          dragArmed && "select-none",
+          dragArmed &&
+            dropTarget?.kind === "crumb" &&
+            dropTarget.id === currentGroupId &&
+            dropTarget.valid &&
+            "outline outline-dashed outline-fox/35 outline-offset-[-2px]",
+          dragArmed &&
+            dropTarget?.kind === "crumb" &&
+            dropTarget.id === currentGroupId &&
+            !dropTarget.valid &&
+            "outline outline-dashed outline-destructive/30 outline-offset-[-2px]",
         )}
         role="list"
+        title={
+          dragArmed &&
+          dropTarget?.kind === "crumb" &&
+          dropTarget.id === currentGroupId &&
+          dropTarget.reason
+            ? dropTarget.reason
+            : undefined
+        }
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClearSelection();
+        }}
       >
         {!hasAnyChildren ? (
           <div className="flex min-h-full flex-1 flex-col items-center justify-center gap-2 px-4 py-12 text-center">
@@ -515,7 +583,8 @@ export function InventoryView({
               group={group}
               layout={layout}
               location={subtitle}
-              isDragging={draggingId === group.id}
+              isDragging={draggingSet.has(group.id)}
+              isSelected={selectedSet.has(group.id)}
               isDropTarget={
                 dropTarget?.kind === "group" && dropTarget.id === group.id
               }
@@ -524,11 +593,21 @@ export function InventoryView({
                 dropTarget.id === group.id &&
                 !dropTarget.valid
               }
+              dropReason={
+                dropTarget?.kind === "group" && dropTarget.id === group.id
+                  ? dropTarget.reason
+                  : undefined
+              }
+              canPaste={canPaste}
               onOpen={onOpenGroup}
               onRename={onRenameGroup}
               onExport={onExportItem}
               onDelete={onDeleteItem}
+              onSelectClick={onSelectClick}
               onBeginDrag={onBeginDrag}
+              onCut={onCut}
+              onPasteInto={onPasteIntoGroup}
+              onMoveTo={onMoveTo}
             />
           );
         })}
@@ -543,23 +622,36 @@ export function InventoryView({
                 ? relativeLocationLabel(items, host, currentGroupId)
                 : null
             }
-            isDragging={draggingId === host.id}
+            isDragging={draggingSet.has(host.id)}
+            isSelected={selectedSet.has(host.id)}
             onConnect={onConnectHost}
             onOpenSftp={onOpenSftpHost}
             onDuplicate={onDuplicateHost}
             onEdit={onEditHost}
             onExport={onExportItem}
             onDelete={onDeleteItem}
+            onSelectClick={onSelectClick}
             onBeginDrag={onBeginDrag}
+            onCut={onCut}
+            onMoveTo={onMoveTo}
           />
         ))}
       </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="w-48">
+        <ContextMenuItem disabled={!canPaste} onSelect={onPasteIntoCurrent}>
+          <IconFolders size={15} stroke={1.75} aria-hidden />
+          Paste here
+        </ContextMenuItem>
+      </ContextMenuContent>
+      </ContextMenu>
 
       {dragArmed && draggingItem && dragPointer ? (
         <InventoryDragPreview
           item={draggingItem}
           pointer={dragPointer}
           dropValid={dropTarget ? dropTarget.valid : null}
+          count={dragCount}
         />
       ) : null}
     </section>

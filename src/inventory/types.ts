@@ -279,40 +279,114 @@ export function nextCopyName(
 
 export type MoveResult = { ok: true } | { ok: false; error: string };
 
+/**
+ * Top-level ids in a multi-selection: skips items whose ancestor is also
+ * selected (moving the parent carries nested selected children).
+ */
+export function selectionMoveRoots(
+  items: InventoryItem[],
+  selectedIds: readonly string[],
+): string[] {
+  const set = new Set(selectedIds);
+  const roots: string[] = [];
+  for (const id of selectedIds) {
+    const item = findItem(items, id);
+    if (!item) continue;
+    let parentId = item.parentId;
+    let nested = false;
+    while (parentId) {
+      if (set.has(parentId)) {
+        nested = true;
+        break;
+      }
+      parentId = findItem(items, parentId)?.parentId ?? null;
+    }
+    if (!nested) roots.push(id);
+  }
+  return roots;
+}
+
 /** Whether `itemId` can be reparented under `newParentId` (null = inventory root). */
 export function canMoveItem(
   items: InventoryItem[],
   itemId: string,
   newParentId: string | null,
 ): MoveResult {
-  const item = findItem(items, itemId);
-  if (!item) return { ok: false, error: "Item not found." };
+  return canMoveItems(items, [itemId], newParentId);
+}
 
-  if (item.parentId === newParentId) {
+/** Whether all move-roots in `itemIds` can be reparented under `newParentId`. */
+export function canMoveItems(
+  items: InventoryItem[],
+  itemIds: readonly string[],
+  newParentId: string | null,
+): MoveResult {
+  if (itemIds.length === 0) {
+    return { ok: false, error: "Nothing to move." };
+  }
+  for (const id of itemIds) {
+    if (!findItem(items, id)) {
+      return { ok: false, error: "Item not found." };
+    }
+  }
+
+  const roots = selectionMoveRoots(items, itemIds);
+  if (roots.length === 0) {
+    return { ok: false, error: "Nothing to move." };
+  }
+
+  const toMove = roots.filter(
+    (id) => findItem(items, id)?.parentId !== newParentId,
+  );
+  if (toMove.length === 0) {
     return { ok: false, error: "Already in that folder." };
   }
 
-  if (newParentId !== null) {
-    const parent = findItem(items, newParentId);
-    if (!parent || parent.kind !== "group") {
-      return { ok: false, error: "Drop onto a group or breadcrumb." };
-    }
-    if (item.kind === "group") {
-      const subtree = collectSubtreeIds(items, item.id);
-      if (subtree.has(newParentId)) {
-        return {
-          ok: false,
-          error: "Can't move a group into itself or one of its nested groups.",
-        };
+  const rootSet = new Set(toMove);
+  const seenNames = new Set<string>();
+
+  for (const id of toMove) {
+    const item = findItem(items, id);
+    if (!item) return { ok: false, error: "Item not found." };
+
+    if (newParentId !== null) {
+      const parent = findItem(items, newParentId);
+      if (!parent || parent.kind !== "group") {
+        return { ok: false, error: "Drop onto a group or breadcrumb." };
+      }
+      if (item.kind === "group") {
+        const subtree = collectSubtreeIds(items, item.id);
+        if (subtree.has(newParentId)) {
+          return {
+            ok: false,
+            error:
+              "Can't move a group into itself or one of its nested groups.",
+          };
+        }
       }
     }
-  }
 
-  if (siblingNameExists(items, newParentId, item.name, item.id)) {
-    return {
-      ok: false,
-      error: "A group or host with this name already exists there.",
-    };
+    const key = item.name.trim().toLowerCase();
+    if (seenNames.has(key)) {
+      return {
+        ok: false,
+        error: "Selected items share the same name.",
+      };
+    }
+    seenNames.add(key);
+
+    const clash = items.some(
+      (other) =>
+        other.parentId === newParentId &&
+        !rootSet.has(other.id) &&
+        other.name.trim().toLowerCase() === key,
+    );
+    if (clash) {
+      return {
+        ok: false,
+        error: "A group or host with this name already exists there.",
+      };
+    }
   }
 
   return { ok: true };

@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
 import dynamic from "next/dynamic";
 import { IconCheck, IconFolder, IconFolderPlus, IconTrash, IconX } from "@tabler/icons-react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -7,7 +14,10 @@ import { CommandPalette } from "@/components/command-palette";
 import { DashboardHeader, type DashboardView } from "@/components/dashboard/_components/dashboard-header";
 import { InventoryView } from "@/components/dashboard/_components/inventory-view";
 import { SessionTabsBar } from "@/components/dashboard/_components/session-tabs-bar";
-import { useInventoryDrag } from "@/components/dashboard/use-inventory-drag";
+import {
+  toastMovedWithUndo,
+  useInventoryDrag,
+} from "@/components/dashboard/use-inventory-drag";
 import { useSessionTabs } from "@/components/dashboard/use-session-tabs";
 import { UpdateAvailableDialog } from "@/components/update-available-dialog";
 import { useLockGuards } from "@/hooks/useLockGuards";
@@ -15,6 +25,7 @@ import type { Theme } from "@/hooks/useTheme";
 import { ConfirmDeleteDialog } from "@/inventory/confirm-delete-dialog";
 import { HostDialog } from "@/inventory/host-dialog";
 import { ImportDialog } from "@/inventory/import-dialog";
+import { MoveToDialog } from "@/inventory/move-to-dialog";
 import { NameDialog } from "@/inventory/name-dialog";
 import {
   buildExportPayload,
@@ -32,8 +43,10 @@ import type {
   DetectedOsBadge,
 } from "@/inventory/badges";
 import {
+  findItem,
   isDescendantOf,
   matchesInventorySearch,
+  selectionMoveRoots,
   type GroupItem,
   type HostInput,
   type HostItem,
@@ -127,7 +140,11 @@ export function Dashboard({
   const [terminalPrefs, setTerminalPrefs] = useState<TerminalPrefs>(() => loadTerminalPrefs());
   const [layout, setLayout] = useState<InventoryLayout>(() => loadInventoryLayout());
   const [sortDir, setSortDir] = useState<InventorySort>(() => loadInventorySort());
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [clipboardIds, setClipboardIds] = useState<string[] | null>(null);
+  const [moveToIds, setMoveToIds] = useState<string[] | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const selectionAnchorRef = useRef<string | null>(null);
 
   const {
     items,
@@ -142,7 +159,7 @@ export function Dashboard({
     buildDuplicateHostInput,
     deleteGroup,
     deleteHost,
-    moveItem,
+    moveItems,
     replaceItems,
     openGroup,
     goToRoot,
@@ -206,16 +223,28 @@ export function Dashboard({
   } = useSessionTabs(activateSessionView, returnToDashboard);
 
   const {
-    draggingId,
+    draggingIds,
     draggingItem,
+    dragCount,
     dropTarget,
     dragPointer,
     dragArmed,
     beginPointerDrag,
   } = useInventoryDrag({
     items,
-    moveItem,
+    moveItems,
+    openGroup,
+    selectedIds,
+    onDragArmed: (ids) => {
+      setSelectedIds(ids);
+      selectionAnchorRef.current = ids[0] ?? null;
+    },
   });
+
+  useEffect(() => {
+    setSelectedIds([]);
+    selectionAnchorRef.current = null;
+  }, [currentGroupId]);
 
   // Global keyboard shortcuts (Cmd+K palette, Cmd+, settings, Cmd+L lock, Cmd+T new local tab)
   useEffect(() => {
@@ -336,7 +365,8 @@ export function Dashboard({
     editHostTarget !== null ||
     deleteTarget !== null ||
     updatePrompt !== null ||
-    sftpDialogOpen;
+    sftpDialogOpen ||
+    moveToIds !== null;
 
   useLockGuards({
     enabled: securityEnabled,
@@ -422,6 +452,195 @@ export function Dashboard({
     ? items.some((item) => isDescendantOf(items, item, currentGroupId))
     : currentChildren.length > 0;
   const hasVisibleItems = groups.length > 0 || hosts.length > 0;
+
+  const visibleIds = useMemo(
+    () => [...groups.map((g) => g.id), ...hosts.map((h) => h.id)],
+    [groups, hosts],
+  );
+
+  const handleSelectClick = useCallback(
+    (e: ReactMouseEvent, itemId: string) => {
+      const multi = e.metaKey || e.ctrlKey;
+      const range = e.shiftKey;
+
+      if (range && selectionAnchorRef.current) {
+        const anchor = selectionAnchorRef.current;
+        const a = visibleIds.indexOf(anchor);
+        const b = visibleIds.indexOf(itemId);
+        if (a >= 0 && b >= 0) {
+          const [lo, hi] = a < b ? [a, b] : [b, a];
+          setSelectedIds(visibleIds.slice(lo, hi + 1));
+          return;
+        }
+      }
+
+      if (multi) {
+        setSelectedIds((prev) =>
+          prev.includes(itemId)
+            ? prev.filter((id) => id !== itemId)
+            : [...prev, itemId],
+        );
+        selectionAnchorRef.current = itemId;
+        return;
+      }
+
+      setSelectedIds([itemId]);
+      selectionAnchorRef.current = itemId;
+    },
+    [visibleIds],
+  );
+
+  const resolveCutIds = useCallback(
+    (id: string) => {
+      if (selectedIds.includes(id) && selectedIds.length > 1) {
+        return selectionMoveRoots(items, selectedIds);
+      }
+      return [id];
+    },
+    [items, selectedIds],
+  );
+
+  const handleCut = useCallback(
+    (id: string) => {
+      const ids = resolveCutIds(id);
+      setClipboardIds(ids);
+      setSelectedIds(ids);
+      selectionAnchorRef.current = ids[0] ?? null;
+      toast.message(
+        ids.length === 1
+          ? `Cut “${findItem(items, ids[0])?.name ?? "item"}”.`
+          : `Cut ${ids.length} items.`,
+        "Paste into a folder or press ⌘V / Ctrl+V.",
+      );
+    },
+    [items, resolveCutIds],
+  );
+
+  const handlePasteInto = useCallback(
+    (parentId: string | null) => {
+      if (!clipboardIds || clipboardIds.length === 0) {
+        toast.error("Nothing to paste.");
+        return;
+      }
+      const result = moveItems(clipboardIds, parentId);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      const dest =
+        parentId === null
+          ? "All"
+          : (findItem(items, parentId)?.name ?? "group");
+      const count = result.undos.length;
+      const primary = findItem(items, result.undos[0]?.id ?? "");
+      const message =
+        count === 1 && primary
+          ? `Moved “${primary.name}” into ${dest}.`
+          : `Moved ${count} items into ${dest}.`;
+      toastMovedWithUndo(message, result.undos, moveItems);
+      setClipboardIds(null);
+      setSelectedIds([]);
+      selectionAnchorRef.current = null;
+    },
+    [clipboardIds, items, moveItems],
+  );
+
+  const handleMoveTo = useCallback(
+    (id: string) => {
+      setMoveToIds(resolveCutIds(id));
+    },
+    [resolveCutIds],
+  );
+
+  const commitMoveTo = useCallback(
+    (parentId: string | null) => {
+      if (!moveToIds || moveToIds.length === 0) {
+        setMoveToIds(null);
+        return;
+      }
+      const result = moveItems(moveToIds, parentId);
+      setMoveToIds(null);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      const dest =
+        parentId === null
+          ? "All"
+          : (findItem(items, parentId)?.name ?? "group");
+      const count = result.undos.length;
+      const primary = findItem(items, result.undos[0]?.id ?? "");
+      const message =
+        count === 1 && primary
+          ? `Moved “${primary.name}” into ${dest}.`
+          : `Moved ${count} items into ${dest}.`;
+      toastMovedWithUndo(message, result.undos, moveItems);
+      setSelectedIds([]);
+      selectionAnchorRef.current = null;
+    },
+    [items, moveItems, moveToIds],
+  );
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (dialogOpen || view !== "dashboard") return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+
+      if (e.key === "Escape") {
+        if (selectedIds.length > 0) {
+          e.preventDefault();
+          setSelectedIds([]);
+          selectionAnchorRef.current = null;
+        }
+        return;
+      }
+
+      if (!mod || e.altKey) return;
+
+      if (key === "a" && !e.shiftKey) {
+        e.preventDefault();
+        setSelectedIds(visibleIds);
+        selectionAnchorRef.current = visibleIds[0] ?? null;
+        return;
+      }
+
+      if (key === "x" && !e.shiftKey) {
+        if (selectedIds.length === 0) return;
+        e.preventDefault();
+        handleCut(selectedIds[0]!);
+        return;
+      }
+
+      if (key === "v" && !e.shiftKey) {
+        if (!clipboardIds?.length) return;
+        e.preventDefault();
+        handlePasteInto(currentGroupId);
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    clipboardIds,
+    currentGroupId,
+    dialogOpen,
+    handleCut,
+    handlePasteInto,
+    selectedIds,
+    view,
+    visibleIds,
+  ]);
 
   function setInventoryLayout(next: InventoryLayout) {
     setLayout(next);
@@ -596,11 +815,14 @@ export function Dashboard({
             searchInputRef={searchInputRef}
             layout={layout}
             sortDir={sortDir}
-            draggingId={draggingId}
+            draggingIds={draggingIds}
             draggingItem={draggingItem}
+            dragCount={dragCount}
             dropTarget={dropTarget}
             dragPointer={dragPointer}
             dragArmed={dragArmed}
+            selectedIds={selectedIds}
+            canPaste={Boolean(clipboardIds?.length)}
             onSearchChange={setSearchQuery}
             onSetLayout={setInventoryLayout}
             onToggleSort={toggleSortDir}
@@ -622,7 +844,16 @@ export function Dashboard({
             onEditHost={setEditHostTarget}
             onExportItem={(item) => void handleExportItem(item)}
             onDeleteItem={setDeleteTarget}
+            onSelectClick={handleSelectClick}
+            onClearSelection={() => {
+              setSelectedIds([]);
+              selectionAnchorRef.current = null;
+            }}
             onBeginDrag={beginPointerDrag}
+            onCut={handleCut}
+            onPasteIntoCurrent={() => handlePasteInto(currentGroupId)}
+            onPasteIntoGroup={(groupId) => handlePasteInto(groupId)}
+            onMoveTo={handleMoveTo}
           />
         ) : null}
 
@@ -716,6 +947,14 @@ export function Dashboard({
             ? unwrapSave(updateHost(editHostTarget.id, input), "Could not save host.")
             : { ok: false, error: "Could not save host." }
         }
+      />
+
+      <MoveToDialog
+        open={moveToIds !== null}
+        items={items}
+        movingIds={moveToIds ?? []}
+        onClose={() => setMoveToIds(null)}
+        onMove={commitMoveTo}
       />
 
       <ConfirmDeleteDialog
