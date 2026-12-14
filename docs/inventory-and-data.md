@@ -17,7 +17,7 @@ Pointer-based rearrange (not HTML5 DnD — unreliable in Tauri WebKit):
 - **Cancel**: Escape or pointercancel; invalid release is a no-op
 - **Drop / paste / Move to…**: `canMoveItems` gates; success toast with **Undo**; stay in current folder (Finder-style)
 - **Keyboard / menu**: Cut (⌘/Ctrl+X), Paste (⌘/Ctrl+V into current folder), context **Cut / Paste into / Move to…**
-- **Hook**: `use-inventory-drag.ts`; dialog: `inventory/move-to-dialog`
+- **Modules**: `inventory-drag-utils` (hit-test / edge-scroll), `use-inventory-drag`, `use-inventory-selection`, `move-commit` (Undo toast), `inventory-interaction-context` (cards), `move-to-dialog`
 
 ---
 

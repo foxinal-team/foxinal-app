@@ -1,8 +1,4 @@
-import type {
-  MouseEvent as ReactMouseEvent,
-  PointerEvent as ReactPointerEvent,
-  RefObject,
-} from "react";
+import type { RefObject } from "react";
 import {
   IconChevronRight,
   IconDots,
@@ -21,10 +17,7 @@ import {
 } from "@tabler/icons-react";
 import { GroupCard, HostCard } from "@/components/dashboard/_components/inventory-cards";
 import { InventoryDragPreview } from "@/components/dashboard/_components/inventory-drag-preview";
-import type {
-  DragPointer,
-  DropTarget,
-} from "@/components/dashboard/use-inventory-drag";
+import { useInventoryInteraction } from "@/components/dashboard/inventory-interaction-context";
 import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
@@ -61,16 +54,7 @@ type InventoryViewProps = {
   searchQuery: string;
   searchActive: boolean;
   searchInputRef: RefObject<HTMLInputElement | null>;
-  layout: InventoryLayout;
   sortDir: InventorySort;
-  draggingIds: readonly string[];
-  draggingItem: InventoryItem | null;
-  dragCount: number;
-  dropTarget: DropTarget | null;
-  dragPointer: DragPointer | null;
-  dragArmed: boolean;
-  selectedIds: readonly string[];
-  canPaste: boolean;
   onSearchChange: (value: string) => void;
   onSetLayout: (layout: InventoryLayout) => void;
   onToggleSort: () => void;
@@ -80,21 +64,6 @@ type InventoryViewProps = {
   onCreateHost: () => void;
   onGoToRoot: () => void;
   onGoToGroup: (id: string) => void;
-  onOpenGroup: (id: string) => void;
-  onRenameGroup: (group: GroupItem) => void;
-  onConnectHost: (host: HostItem) => void;
-  onOpenSftpHost: (host: HostItem) => void;
-  onDuplicateHost: (host: HostItem) => void;
-  onEditHost: (host: HostItem) => void;
-  onExportItem: (item: InventoryItem) => void;
-  onDeleteItem: (item: InventoryItem) => void;
-  onSelectClick: (e: ReactMouseEvent, itemId: string) => void;
-  onClearSelection: () => void;
-  onBeginDrag: (e: ReactPointerEvent, itemId: string) => void;
-  onCut: (id: string) => void;
-  onPasteIntoCurrent: () => void;
-  onPasteIntoGroup: (groupId: string) => void;
-  onMoveTo: (id: string) => void;
 };
 
 export function InventoryView({
@@ -109,16 +78,7 @@ export function InventoryView({
   searchQuery,
   searchActive,
   searchInputRef,
-  layout,
   sortDir,
-  draggingIds,
-  draggingItem,
-  dragCount,
-  dropTarget,
-  dragPointer,
-  dragArmed,
-  selectedIds,
-  canPaste,
   onSearchChange,
   onSetLayout,
   onToggleSort,
@@ -128,24 +88,19 @@ export function InventoryView({
   onCreateHost,
   onGoToRoot,
   onGoToGroup,
-  onOpenGroup,
-  onRenameGroup,
-  onConnectHost,
-  onOpenSftpHost,
-  onDuplicateHost,
-  onEditHost,
-  onExportItem,
-  onDeleteItem,
-  onSelectClick,
-  onClearSelection,
-  onBeginDrag,
-  onCut,
-  onPasteIntoCurrent,
-  onPasteIntoGroup,
-  onMoveTo,
 }: InventoryViewProps) {
-  const selectedSet = new Set(selectedIds);
-  const draggingSet = new Set(draggingIds);
+  const {
+    layout,
+    dragArmed,
+    draggingItem,
+    dragCount,
+    dragPointer,
+    dropTarget,
+    canPaste,
+    onClearSelection,
+    onPasteIntoCurrent,
+  } = useInventoryInteraction();
+
   return (
     <section className="mt-4 flex min-h-0 flex-1 flex-col gap-4 motion-safe:animate-panel-rise">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 sm:gap-x-4">
@@ -578,37 +533,7 @@ export function InventoryView({
           const subtitle = loc ? `${loc} · ${countLabel}` : countLabel;
 
           return (
-            <GroupCard
-              key={group.id}
-              group={group}
-              layout={layout}
-              location={subtitle}
-              isDragging={draggingSet.has(group.id)}
-              isSelected={selectedSet.has(group.id)}
-              isDropTarget={
-                dropTarget?.kind === "group" && dropTarget.id === group.id
-              }
-              dropInvalid={
-                dropTarget?.kind === "group" &&
-                dropTarget.id === group.id &&
-                !dropTarget.valid
-              }
-              dropReason={
-                dropTarget?.kind === "group" && dropTarget.id === group.id
-                  ? dropTarget.reason
-                  : undefined
-              }
-              canPaste={canPaste}
-              onOpen={onOpenGroup}
-              onRename={onRenameGroup}
-              onExport={onExportItem}
-              onDelete={onDeleteItem}
-              onSelectClick={onSelectClick}
-              onBeginDrag={onBeginDrag}
-              onCut={onCut}
-              onPasteInto={onPasteIntoGroup}
-              onMoveTo={onMoveTo}
-            />
+            <GroupCard key={group.id} group={group} location={subtitle} />
           );
         })}
 
@@ -616,24 +541,11 @@ export function InventoryView({
           <HostCard
             key={host.id}
             host={host}
-            layout={layout}
             location={
               searchActive
                 ? relativeLocationLabel(items, host, currentGroupId)
                 : null
             }
-            isDragging={draggingSet.has(host.id)}
-            isSelected={selectedSet.has(host.id)}
-            onConnect={onConnectHost}
-            onOpenSftp={onOpenSftpHost}
-            onDuplicate={onDuplicateHost}
-            onEdit={onEditHost}
-            onExport={onExportItem}
-            onDelete={onDeleteItem}
-            onSelectClick={onSelectClick}
-            onBeginDrag={onBeginDrag}
-            onCut={onCut}
-            onMoveTo={onMoveTo}
           />
         ))}
       </div>

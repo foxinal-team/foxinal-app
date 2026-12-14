@@ -39,9 +39,12 @@ foxinal/
 │   │   └── page.tsx              # Thin client entry rendering FoxinalApp
 │   ├── components/               # Shared UI (folder-per-component: <name>/index.tsx)
 │   │   ├── dashboard/            # Main workspace orchestrator & private _components/
-│   │   │   ├── _components/      # dashboard-header, inventory-cards, inventory-view, session-tabs-bar
-│   │   │   ├── index.tsx         # Dashboard orchestrator & dialog host
+│   │   │   ├── _components/      # header, inventory-cards/{shell,group,host}, inventory-view, session-tabs
+│   │   │   ├── index.tsx         # Thin orchestrator & dialog host
+│   │   │   ├── inventory-drag-utils.ts
+│   │   │   ├── inventory-interaction-context.tsx  # Card/view interaction bus
 │   │   │   ├── use-inventory-drag.ts
+│   │   │   ├── use-inventory-selection.ts         # Select / cut / paste / Move to…
 │   │   │   └── use-session-tabs.ts
 │   │   ├── terminal-view/        # Multi-tab xterm.js terminal emulator
 │   │   ├── terminal-split-host/  # Recursive terminal pane splitting
@@ -50,7 +53,9 @@ foxinal/
 │   │   └── ui/                   # shadcn / Radix primitives (flat)
 │   ├── inventory/                # Host & Group inventory logic
 │   │   ├── store.ts              # LocalStorage inventory persistence
-│   │   ├── types.ts              # Type definitions (Host, Group, Item)
+│   │   ├── types.ts              # Type definitions + move/selection helpers
+│   │   ├── move-commit.ts        # Shared move toast + Undo commit path
+│   │   ├── move-to-dialog/       # Keyboard/menu destination picker
 │   │   ├── transfer.ts           # Import / export serializers & parsers
 │   │   └── useInventory.ts       # React hook for CRUD & tree operations
 │   ├── security/                 # Encryption & Vault implementation

@@ -2,7 +2,7 @@
 
 import { IconFolder, IconServer } from "@tabler/icons-react";
 import { createPortal } from "react-dom";
-import type { DragPointer } from "@/components/dashboard/use-inventory-drag";
+import type { DragPointer } from "@/components/dashboard/inventory-drag-utils";
 import type { InventoryItem } from "@/inventory/types";
 import { cn } from "@/lib/utils";
 
