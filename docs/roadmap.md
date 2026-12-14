@@ -38,7 +38,7 @@
 | `[x]` | **Terminal Scrollback Search Bar (`Cmd/Ctrl + F`)** | Real-time buffer search with regex, case sensitivity, whole word matching, and jump-to-match navigation. | v1.4 |
 | `[x]` | **Detach Terminal / Pop-Out Windows (🔥 High Importance)** | Pop out any active terminal or SFTP tab into an independent, multi-window native desktop frame with seamless session detachment and re-attachment. | v1.4 |
 | `[ ]` | **Multi-Exec / Broadcast Input** | Broadcast keystrokes and shell commands simultaneously across multiple selected server tabs. | v1.4 |
-| `[ ]` | **SSH Keep-Alive & Auto-Reconnect** | Configurable `ServerAliveInterval` and seamless reconnection upon Wi-Fi switch or laptop sleep wake. | v1.4 |
+| `[x]` | **SSH Keep-Alive & Auto-Reconnect** | Configurable `ServerAliveInterval` / `CountMax` / `TCPKeepAlive` in Settings; auto-reconnect with backoff + Cancel after a ready SSH session drops. | v1.4 |
 | `[ ]` | **Terminal Session Logging** | Toggle logging raw or formatted session output to local files for audits and compliance. | v1.4 |
 | `[x]` | **Smart Clickable Links & SFTP Editor Jump** | `Cmd/Ctrl + Click` on remote file paths in terminal output to immediately open and edit them in the built-in SFTP editor, plus clickable URLs. | v1.4 |
 | `[ ]` | **Tab Color Tags, Custom Emojis & Renaming** | Right-click any active terminal or SFTP tab to assign custom color tags (e.g., Red for PROD, Green for DEV), emojis, and custom labels. | v1.4 |

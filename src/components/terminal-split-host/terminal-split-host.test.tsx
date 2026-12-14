@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TerminalSplitHost } from "@/components/terminal-split-host";
 import { createLeaf, type SessionTab } from "@/lib/sessions";
+import { DEFAULT_CONNECTION_PREFS } from "@/settings/connectionPrefs";
 import { DEFAULT_TERMINAL_PREFS } from "@/settings/terminalPrefs";
 
 // Mock TerminalView to isolate split tree behavior
@@ -54,6 +55,7 @@ describe("TerminalSplitHost component", () => {
         onSetActivePane={vi.fn()}
         onUpdateRatio={vi.fn()}
         terminalPrefs={DEFAULT_TERMINAL_PREFS}
+        connectionPrefs={DEFAULT_CONNECTION_PREFS}
         appTheme="dark"
       />,
     );
@@ -84,6 +86,7 @@ describe("TerminalSplitHost component", () => {
         onSetActivePane={vi.fn()}
         onUpdateRatio={vi.fn()}
         terminalPrefs={DEFAULT_TERMINAL_PREFS}
+        connectionPrefs={DEFAULT_CONNECTION_PREFS}
         appTheme="dark"
       />,
     );
@@ -104,6 +107,7 @@ describe("TerminalSplitHost component", () => {
         onSetActivePane={vi.fn()}
         onUpdateRatio={vi.fn()}
         terminalPrefs={DEFAULT_TERMINAL_PREFS}
+        connectionPrefs={DEFAULT_CONNECTION_PREFS}
         appTheme="dark"
       />,
     );

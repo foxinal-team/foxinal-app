@@ -44,6 +44,12 @@ import {
   loadOutputRules,
   subscribeOutputRules,
 } from "@/settings/outputRules";
+import { isNonRetryableSshDisconnect } from "@/components/terminal-view/ssh-reconnect";
+import {
+  nextReconnectDelayMs,
+  shouldAutoReconnect,
+  type ConnectionPrefs,
+} from "@/settings/connectionPrefs";
 import {
   fontFamilyForId,
   isHostHealthEnabled,
@@ -63,7 +69,7 @@ type SshLaunch = {
   cleanupPaths: string[];
 };
 
-type ConnPhase = "connecting" | "ready" | "error";
+type ConnPhase = "connecting" | "reconnecting" | "ready" | "error";
 
 type TerminalViewProps = {
   session: TerminalSession;
@@ -86,6 +92,7 @@ type TerminalViewProps = {
   onCloseSession?: () => void;
   onOpenFile?: (rawPath: string) => void;
   terminalPrefs: TerminalPrefs;
+  connectionPrefs: ConnectionPrefs;
   appTheme: string;
 };
 
@@ -230,6 +237,7 @@ export function TerminalView({
   onCloseSession,
   onOpenFile,
   terminalPrefs,
+  connectionPrefs,
   appTheme,
 }: TerminalViewProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -238,10 +246,14 @@ export function TerminalView({
   const ptyRef = useRef<IPty | null>(null);
   const termRef = useRef<Terminal | null>(null);
   const prefsRef = useRef(terminalPrefs);
+  const connectionPrefsRef = useRef(connectionPrefs);
   const appThemeRef = useRef(appTheme);
   const onOpenFileRef = useRef(onOpenFile);
   const outputRulesRef = useRef(loadOutputRules());
+  const autoReconnectCancelRef = useRef(false);
+  const autoReconnectTimerRef = useRef<number | null>(null);
   prefsRef.current = terminalPrefs;
+  connectionPrefsRef.current = connectionPrefs;
   appThemeRef.current = appTheme;
   onOpenFileRef.current = onOpenFile;
 
@@ -258,6 +270,8 @@ export function TerminalView({
   const [errorLog, setErrorLog] = useState<string | null>(null);
   /** True once an SSH session reached ready — exit then means reconnect, not first-connect retry. */
   const [canReconnect, setCanReconnect] = useState(false);
+  /** 1-based auto-reconnect attempt within the current disconnect streak. */
+  const [autoReconnectAttempt, setAutoReconnectAttempt] = useState(0);
 
   // Search Bar persistent state
   const cachedUi = paneUiCache.get(sessionId);
@@ -331,19 +345,56 @@ export function TerminalView({
     const disposables: Array<{ dispose: () => void }> = [];
 
     const isSsh = session.kind === "ssh";
-    setPhase(isSsh ? "connecting" : "ready");
+    const isAutoRetry = isSsh && autoReconnectAttempt > 0;
+    setPhase(isSsh ? (isAutoRetry ? "reconnecting" : "connecting") : "ready");
     setError(null);
     setErrorLog(null);
-    setCanReconnect(false);
+    if (!isAutoRetry) setCanReconnect(false);
 
     function markReady() {
       if (disposed) return;
       window.clearTimeout(connectTimer);
       window.clearTimeout(readyTimer);
+      if (autoReconnectTimerRef.current !== null) {
+        window.clearTimeout(autoReconnectTimerRef.current);
+        autoReconnectTimerRef.current = null;
+      }
+      autoReconnectCancelRef.current = false;
+      setAutoReconnectAttempt(0);
       setPhase("ready");
       setError(null);
       setErrorLog(null);
       if (isSsh) setCanReconnect(true);
+    }
+
+    function scheduleAutoReconnect(message: string, log: string | null) {
+      if (disposed || !isSsh) return false;
+      if (autoReconnectCancelRef.current) return false;
+      if (isNonRetryableSshDisconnect(message)) return false;
+
+      const prefs = connectionPrefsRef.current;
+      const nextAttempt = autoReconnectAttempt + 1;
+      if (!shouldAutoReconnect(prefs, autoReconnectAttempt)) return false;
+
+      const delay = nextReconnectDelayMs(
+        nextAttempt,
+        prefs.autoReconnectBaseDelayMs,
+      );
+      setAutoReconnectAttempt(nextAttempt);
+      setPhase("reconnecting");
+      setError(null);
+      setErrorLog(log);
+      setCanReconnect(true);
+
+      if (autoReconnectTimerRef.current !== null) {
+        window.clearTimeout(autoReconnectTimerRef.current);
+      }
+      autoReconnectTimerRef.current = window.setTimeout(() => {
+        autoReconnectTimerRef.current = null;
+        if (disposed || autoReconnectCancelRef.current) return;
+        setAttempt((n) => n + 1);
+      }, delay);
+      return true;
     }
 
     function markError(
@@ -375,12 +426,16 @@ export function TerminalView({
         if (session.kind === "local") {
           program = await invoke<string>("default_shell");
         } else {
+          const conn = connectionPrefsRef.current;
           const launch = await invoke<SshLaunch>("prepare_ssh_launch", {
             address: session.host.address,
             port: session.host.port,
             username: session.host.username,
             authMethod: session.host.authMethod,
             privateKey: session.host.privateKey,
+            serverAliveInterval: conn.serverAliveInterval,
+            serverAliveCountMax: conn.serverAliveCountMax,
+            tcpKeepAlive: conn.tcpKeepAlive,
           });
           program = launch.program;
           args = launch.args;
@@ -665,26 +720,30 @@ export function TerminalView({
             if (!settled) {
               settled = true;
               const sshError = extractSshError(outputBuffer);
-              markError(
+              const message =
                 sshError ||
-                  (exitCode === 0
-                    ? "Connection closed before the session was ready."
-                    : `Connection failed (exit ${exitCode}).`),
-                false,
-                log,
-              );
+                (exitCode === 0
+                  ? "Connection closed before the session was ready."
+                  : `Connection failed (exit ${exitCode}).`);
+              // Continue the auto-reconnect streak if this was already a retry.
+              if (
+                autoReconnectAttempt > 0 &&
+                scheduleAutoReconnect(message, log)
+              ) {
+                return;
+              }
+              markError(message, false, log);
               return;
             }
 
             const sshError = extractSshError(outputBuffer);
-            markError(
+            const message =
               sshError ||
-                (exitCode === 0
-                  ? "Session ended."
-                  : `Connection lost (exit ${exitCode}).`),
-              true,
-              log,
-            );
+              (exitCode === 0
+                ? "Session ended."
+                : `Connection lost (exit ${exitCode}).`);
+            if (scheduleAutoReconnect(message, log)) return;
+            markError(message, true, log);
           }),
         );
 
@@ -729,6 +788,10 @@ export function TerminalView({
       disposed = true;
       window.clearTimeout(connectTimer);
       window.clearTimeout(readyTimer);
+      if (autoReconnectTimerRef.current !== null) {
+        window.clearTimeout(autoReconnectTimerRef.current);
+        autoReconnectTimerRef.current = null;
+      }
       resizeObserver?.disconnect();
       for (const d of disposables) d.dispose();
       try {
@@ -829,11 +892,35 @@ export function TerminalView({
   const host = session.kind === "ssh" ? session.host : null;
 
   function retry() {
+    autoReconnectCancelRef.current = false;
+    if (autoReconnectTimerRef.current !== null) {
+      window.clearTimeout(autoReconnectTimerRef.current);
+      autoReconnectTimerRef.current = null;
+    }
+    setAutoReconnectAttempt(0);
     setAttempt((n) => n + 1);
+  }
+
+  function cancelAutoReconnect() {
+    autoReconnectCancelRef.current = true;
+    if (autoReconnectTimerRef.current !== null) {
+      window.clearTimeout(autoReconnectTimerRef.current);
+      autoReconnectTimerRef.current = null;
+    }
+    try {
+      ptyRef.current?.kill();
+    } catch {
+      /* already closed */
+    }
+    setAutoReconnectAttempt(0);
+    setPhase("error");
+    setCanReconnect(true);
+    setError("Reconnection cancelled.");
   }
 
   const resolvedTheme = resolveTerminalTheme(terminalPrefs.theme, appTheme);
 
+  const reconnecting = phase === "reconnecting";
   const errorTitle = canReconnect ? "Disconnected" : "Connection failed";
   const isHostKeyError =
     !!error && /host key verification failed/i.test(error);
@@ -844,6 +931,10 @@ export function TerminalView({
         ? "The SSH session ended. Reconnect to continue."
         : "Something went wrong while connecting.");
   const retryLabel = canReconnect ? "Reconnect" : "Retry";
+  const reconnectMeta =
+    autoReconnectAttempt > 0
+      ? `Attempt ${autoReconnectAttempt} of ${connectionPrefs.autoReconnectMaxAttempts}`
+      : undefined;
 
   async function trustHostAndRetry() {
     if (session.kind !== "ssh") {
@@ -1063,12 +1154,18 @@ export function TerminalView({
           onStateChange={handleSearchStateChange}
         />
 
-        {phase === "connecting" && host ? (
+        {(phase === "connecting" || reconnecting) && host ? (
           <ConnectionOverlay
             variant="connecting"
-            title="Connecting"
+            title={reconnecting ? "Reconnecting" : "Connecting"}
             hostLabel={host.name || hostSummary(host)}
-            meta={hostSummary(host)}
+            meta={
+              reconnecting
+                ? [reconnectMeta, hostSummary(host)].filter(Boolean).join(" · ")
+                : hostSummary(host)
+            }
+            onDismiss={reconnecting ? cancelAutoReconnect : undefined}
+            dismissLabel="Cancel"
           />
         ) : null}
 

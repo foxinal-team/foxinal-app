@@ -32,6 +32,10 @@ import {
 } from "@/lib/sessions";
 import { isApplePlatform, matchTerminalShortcut } from "@/lib/shortcuts";
 import {
+  loadConnectionPrefs,
+  type ConnectionPrefs,
+} from "@/settings/connectionPrefs";
+import {
   loadTerminalPrefs,
   type TerminalPrefs,
 } from "@/settings/terminalPrefs";
@@ -46,6 +50,9 @@ export function PopoutWindowContainer({
 }: PopoutWindowContainerProps) {
   const { theme, setTheme, label: themeLabel } = useTheme();
   const [terminalPrefs] = useState<TerminalPrefs>(() => loadTerminalPrefs());
+  const [connectionPrefs] = useState<ConnectionPrefs>(() =>
+    loadConnectionPrefs(),
+  );
   const [tab, setTab] = useState<SessionTab | null>(null);
   const [ready, setReady] = useState(false);
   const [hosts] = useState<HostItem[]>(() => {
@@ -320,6 +327,7 @@ export function PopoutWindowContainer({
           onSetActivePane={handleSetActivePane}
           onUpdateRatio={handleUpdateSplitRatio}
           terminalPrefs={terminalPrefs}
+          connectionPrefs={connectionPrefs}
           appTheme={theme}
         />
       </div>

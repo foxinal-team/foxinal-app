@@ -129,16 +129,21 @@ export function OutputRulesSection() {
   return (
     <div className="space-y-2.5 border-t border-line pt-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <IconSparkles
-            size={15}
-            stroke={1.75}
-            className="text-fox"
-            aria-hidden
-          />
-          <Label className="text-[0.78rem] font-semibold">
-            Output Highlighting &amp; Triggers
-          </Label>
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5">
+            <IconSparkles
+              size={15}
+              stroke={1.75}
+              className="text-fox"
+              aria-hidden
+            />
+            <Label className="text-[0.78rem] font-semibold">
+              Output Highlighting &amp; Triggers
+            </Label>
+          </div>
+          <p className="m-0 mt-0.5 text-[0.71rem] text-ink-muted">
+            Changes apply immediately — no Save needed.
+          </p>
         </div>
         <div className="flex items-center gap-1">
           <Button

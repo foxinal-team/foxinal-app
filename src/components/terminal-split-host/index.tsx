@@ -13,6 +13,7 @@ import {
   type TerminalSession,
 } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
+import type { ConnectionPrefs } from "@/settings/connectionPrefs";
 import type { TerminalPrefs } from "@/settings/terminalPrefs";
 
 const SftpFileEditorModal = dynamic(
@@ -39,6 +40,7 @@ type TerminalSplitHostProps = {
   onSetActivePane: (tabId: string, paneId: string) => void;
   onUpdateRatio: (tabId: string, splitNodeId: string, ratio: number) => void;
   terminalPrefs: TerminalPrefs;
+  connectionPrefs: ConnectionPrefs;
   appTheme: string;
 };
 
@@ -62,6 +64,7 @@ type TreeNodeProps = {
   onToggleMaximize: (paneId: string) => void;
   onOpenFile: (session: TerminalSession, rawPath: string) => void;
   terminalPrefs: TerminalPrefs;
+  connectionPrefs: ConnectionPrefs;
   appTheme: string;
 };
 
@@ -149,6 +152,7 @@ function TerminalTreeNode({
   onToggleMaximize,
   onOpenFile,
   terminalPrefs,
+  connectionPrefs,
   appTheme,
 }: TreeNodeProps) {
   if (node.type === "leaf") {
@@ -192,6 +196,7 @@ function TerminalTreeNode({
           }
           onOpenFile={(rawPath) => onOpenFile(node.session, rawPath)}
           terminalPrefs={terminalPrefs}
+          connectionPrefs={connectionPrefs}
           appTheme={appTheme}
         />
       </div>
@@ -233,6 +238,7 @@ function TerminalTreeNode({
           onToggleMaximize={onToggleMaximize}
           onOpenFile={onOpenFile}
           terminalPrefs={terminalPrefs}
+          connectionPrefs={connectionPrefs}
           appTheme={appTheme}
         />
       </div>
@@ -266,6 +272,7 @@ function TerminalTreeNode({
           onToggleMaximize={onToggleMaximize}
           onOpenFile={onOpenFile}
           terminalPrefs={terminalPrefs}
+          connectionPrefs={connectionPrefs}
           appTheme={appTheme}
         />
       </div>
@@ -284,6 +291,7 @@ export function TerminalSplitHost({
   onSetActivePane,
   onUpdateRatio,
   terminalPrefs,
+  connectionPrefs,
   appTheme,
 }: TerminalSplitHostProps) {
   // Split Session Dialog state
@@ -409,6 +417,7 @@ export function TerminalSplitHost({
               void openTerminalFile(maximizedLeaf.session, rawPath)
             }
             terminalPrefs={terminalPrefs}
+            connectionPrefs={connectionPrefs}
             appTheme={appTheme}
           />
         </div>
@@ -431,6 +440,7 @@ export function TerminalSplitHost({
             void openTerminalFile(session, rawPath)
           }
           terminalPrefs={terminalPrefs}
+          connectionPrefs={connectionPrefs}
           appTheme={appTheme}
         />
       )}

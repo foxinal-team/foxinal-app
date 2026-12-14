@@ -58,6 +58,11 @@ import { checkForUpdates, openReleasePage, skipVersion, type LatestRelease } fro
 import { APP_VERSION } from "@/lib/version";
 import { cn } from "@/lib/utils";
 import type { SecurityPrefs } from "@/security/prefs";
+import {
+  loadConnectionPrefs,
+  saveConnectionPrefs,
+  type ConnectionPrefs,
+} from "@/settings/connectionPrefs";
 import { loadTerminalPrefs, saveTerminalPrefs, type TerminalPrefs } from "@/settings/terminalPrefs";
 
 const SettingsDialog = dynamic(
@@ -128,6 +133,9 @@ export function Dashboard({
     nonce: number;
   } | null>(null);
   const [terminalPrefs, setTerminalPrefs] = useState<TerminalPrefs>(() => loadTerminalPrefs());
+  const [connectionPrefs, setConnectionPrefs] = useState<ConnectionPrefs>(
+    () => loadConnectionPrefs(),
+  );
   const [layout, setLayout] = useState<InventoryLayout>(() => loadInventoryLayout());
   const [sortDir, setSortDir] = useState<InventorySort>(() => loadInventorySort());
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -476,6 +484,11 @@ export function Dashboard({
     saveTerminalPrefs(prefs);
   }
 
+  function handleConnectionPrefsChange(prefs: ConnectionPrefs) {
+    setConnectionPrefs(prefs);
+    saveConnectionPrefs(prefs);
+  }
+
   async function saveExportPayload(
     payload: FoxinalExport,
     filename: string,
@@ -602,6 +615,7 @@ export function Dashboard({
           detachedTabIds={detachedTabIds}
           allSavedHosts={allSavedHosts}
           terminalPrefs={terminalPrefs}
+          connectionPrefs={connectionPrefs}
           appTheme={theme}
           onSelectTab={selectTab}
           onCloseTab={closeTab}
@@ -803,10 +817,12 @@ export function Dashboard({
           open={settingsOpen}
           appTheme={theme}
           terminalPrefs={terminalPrefs}
+          connectionPrefs={connectionPrefs}
           inventoryItems={items}
           securityEnabled={securityEnabled}
           securityPrefs={securityPrefs}
           onChangeTerminalPrefs={handleTerminalPrefsChange}
+          onChangeConnectionPrefs={handleConnectionPrefsChange}
           onSecurityChange={onSecurityChange}
           onVaultKeyChange={onVaultKeyChange}
           onSecurityPrefsChange={onSecurityPrefsChange}

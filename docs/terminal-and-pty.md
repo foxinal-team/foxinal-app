@@ -29,7 +29,8 @@ When a host connection is initiated:
      - `StrictHostKeyChecking=accept-new`
      - `UserKnownHostsFile=<app_data_dir>/ssh_known_hosts`
      - `GlobalKnownHostsFile=/dev/null` (or `NUL` on Windows)
-     - `ServerAliveInterval=30`, `ServerAliveCountMax=3`, `TCPKeepAlive=yes`
+     - Keep-alive from Settings → Terminal (`foxinal-connection-prefs`): `ServerAliveInterval` (default 30, `0` disables), `ServerAliveCountMax` (default 3), `TCPKeepAlive` (default on)
+     - **Auto-reconnect** (default on): after a ready SSH session exits, retries with exponential backoff up to max attempts; overlay shows attempt progress + Cancel; auth/host-key failures do not auto-retry
      - `-tt` to enforce pseudo-terminal allocation.
 2. **Authentication Handling**:
    - **Key-based Auth**: Private key is written to a temporary file with restricted permissions (`0600` on Unix), passed via `-i <path>`, and deleted once launched using `cleanup_ssh_temp`.

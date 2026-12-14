@@ -84,6 +84,10 @@ import {
   type TerminalThemeId,
   type XtermTheme,
 } from "@/settings/terminalPrefs";
+import {
+  DEFAULT_CONNECTION_PREFS,
+  type ConnectionPrefs,
+} from "@/settings/connectionPrefs";
 import { OutputRulesSection } from "./output-rules-section";
 
 type SettingsSection = "terminal" | "account" | "security" | "about";
@@ -128,7 +132,7 @@ function ThemeSwatchPreview({
 
 /** Keep Foxinal segmented control inside the rail (reset shadcn Tabs chrome). */
 const SETTINGS_TAB_TRIGGER_CLASS = cn(
-  "!h-auto min-h-0 min-w-[4.5rem] flex-1 shrink",
+  "!h-auto min-h-0 min-w-0 flex-1 shrink",
   "inline-flex items-center justify-center gap-[0.35rem]",
   "rounded-[calc(var(--radius-md)-0.2rem)] border-0 bg-transparent",
   "px-2 py-[0.55rem] text-[0.78rem] leading-none font-semibold",
@@ -137,8 +141,9 @@ const SETTINGS_TAB_TRIGGER_CLASS = cn(
   "hover:bg-transparent hover:text-ink",
   "data-active:!bg-surface-solid data-active:!text-ink data-active:!shadow-(--shadow-sm)",
   "dark:data-active:!border-transparent dark:data-active:!bg-surface-solid dark:data-active:!text-ink",
-  "max-[720px]:[&>span]:hidden",
 );
+
+const FIELD_LABEL_CLASS = "text-[0.78rem] font-semibold";
 
 const SETTINGS_SECTION_CLASS = cn(
   "mt-0 flex min-h-[26rem] flex-col gap-[0.85rem]",
@@ -150,10 +155,12 @@ type SettingsDialogProps = {
   open: boolean;
   appTheme: string;
   terminalPrefs: TerminalPrefs;
+  connectionPrefs: ConnectionPrefs;
   inventoryItems: InventoryItem[];
   securityEnabled: boolean;
   securityPrefs: SecurityPrefs;
   onChangeTerminalPrefs: (prefs: TerminalPrefs) => void;
+  onChangeConnectionPrefs: (prefs: ConnectionPrefs) => void;
   onSecurityChange: () => void;
   onVaultKeyChange: (key: CryptoKey | null) => void;
   onSecurityPrefsChange: (prefs: SecurityPrefs) => void;
@@ -164,10 +171,12 @@ export function SettingsDialog({
   open,
   appTheme,
   terminalPrefs,
+  connectionPrefs,
   inventoryItems,
   securityEnabled,
   securityPrefs,
   onChangeTerminalPrefs,
+  onChangeConnectionPrefs,
   onSecurityChange,
   onVaultKeyChange,
   onSecurityPrefsChange,
@@ -175,6 +184,7 @@ export function SettingsDialog({
 }: SettingsDialogProps) {
   const [section, setSection] = useState<SettingsSection>("terminal");
   const [draft, setDraft] = useState<TerminalPrefs>(terminalPrefs);
+  const [connDraft, setConnDraft] = useState<ConnectionPrefs>(connectionPrefs);
   const [securityOn, setSecurityOn] = useState(securityEnabled);
   const [currentPassword, setCurrentPassword] = useState("");
   const [nextPassword, setNextPassword] = useState("");
@@ -193,6 +203,7 @@ export function SettingsDialog({
     if (!open) return;
     setSection("terminal");
     setDraft(terminalPrefs);
+    setConnDraft(connectionPrefs);
     setSecurityOn(hasMasterPassword());
     setCurrentPassword("");
     setNextPassword("");
@@ -202,7 +213,7 @@ export function SettingsDialog({
     setUpdateBusy(false);
     setBodyHeight(undefined);
     setThemeMenuOpen(false);
-  }, [open, terminalPrefs]);
+  }, [open, terminalPrefs, connectionPrefs]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -219,19 +230,40 @@ export function SettingsDialog({
     return () => observer.disconnect();
   }, [open, section, securityOn, updateResult, updateBusy]);
 
+  const connDirty =
+    connDraft.serverAliveInterval !== connectionPrefs.serverAliveInterval ||
+    connDraft.serverAliveCountMax !== connectionPrefs.serverAliveCountMax ||
+    connDraft.tcpKeepAlive !== connectionPrefs.tcpKeepAlive ||
+    connDraft.autoReconnect !== connectionPrefs.autoReconnect ||
+    connDraft.autoReconnectMaxAttempts !==
+      connectionPrefs.autoReconnectMaxAttempts ||
+    connDraft.autoReconnectBaseDelayMs !==
+      connectionPrefs.autoReconnectBaseDelayMs;
+
   const dirty =
     draft.fontId !== terminalPrefs.fontId ||
     draft.fontSize !== terminalPrefs.fontSize ||
     draft.theme !== terminalPrefs.theme ||
     draft.scrollback !== terminalPrefs.scrollback ||
-    isHostHealthEnabled(draft) !== isHostHealthEnabled(terminalPrefs);
+    isHostHealthEnabled(draft) !== isHostHealthEnabled(terminalPrefs) ||
+    connDirty;
 
   const atDefaults =
     draft.fontId === DEFAULT_TERMINAL_PREFS.fontId &&
     draft.fontSize === DEFAULT_TERMINAL_PREFS.fontSize &&
     draft.theme === DEFAULT_TERMINAL_PREFS.theme &&
     draft.scrollback === DEFAULT_TERMINAL_PREFS.scrollback &&
-    isHostHealthEnabled(draft);
+    isHostHealthEnabled(draft) &&
+    connDraft.serverAliveInterval ===
+      DEFAULT_CONNECTION_PREFS.serverAliveInterval &&
+    connDraft.serverAliveCountMax ===
+      DEFAULT_CONNECTION_PREFS.serverAliveCountMax &&
+    connDraft.tcpKeepAlive === DEFAULT_CONNECTION_PREFS.tcpKeepAlive &&
+    connDraft.autoReconnect === DEFAULT_CONNECTION_PREFS.autoReconnect &&
+    connDraft.autoReconnectMaxAttempts ===
+      DEFAULT_CONNECTION_PREFS.autoReconnectMaxAttempts &&
+    connDraft.autoReconnectBaseDelayMs ===
+      DEFAULT_CONNECTION_PREFS.autoReconnectBaseDelayMs;
 
   const previewTheme = resolveTerminalTheme(draft.theme, appTheme);
   const previewThemeLabel =
@@ -247,22 +279,32 @@ export function SettingsDialog({
 
   function applyTerminal() {
     onChangeTerminalPrefs(draft);
+    onChangeConnectionPrefs(connDraft);
     toast.success("Terminal preferences saved");
   }
 
   /** Draft-only — Apply still required to persist. */
   function resetDraftToDefaults() {
     setDraft({ ...DEFAULT_TERMINAL_PREFS });
+    setConnDraft({ ...DEFAULT_CONNECTION_PREFS });
   }
 
   function discardTerminalDraft() {
     setDraft({ ...terminalPrefs });
+    setConnDraft({ ...connectionPrefs });
+  }
+
+  function updateConnDraft<K extends keyof ConnectionPrefs>(
+    key: K,
+    value: ConnectionPrefs[K],
+  ) {
+    setConnDraft((prev) => ({ ...prev, [key]: value }));
   }
 
   function requestClose() {
     if (securityBusy || updateBusy) return;
     if (dirty) {
-      toast.warning("Unsaved changes", "Apply or Discard before closing.");
+      toast.warning("Unsaved changes", "Save or Cancel before closing.");
       return;
     }
     onClose();
@@ -813,38 +855,198 @@ export function SettingsDialog({
                   />
                 </div>
 
-                <OutputRulesSection />
-              </div>
-
-              <div className="mt-auto flex shrink-0 items-center justify-between gap-3 border-t border-line pt-3">
-                <p
-                  className={cn(
-                    "m-0 min-w-0 text-[0.72rem] text-ink-muted transition-opacity",
-                    dirty ? "opacity-100" : "opacity-0",
-                  )}
-                  aria-live="polite"
-                >
-                  Unsaved changes
-                </p>
-                <div className="flex shrink-0 gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      if (dirty) discardTerminalDraft();
-                      else onClose();
-                    }}
+                <div className="space-y-3 rounded-[var(--radius-sm)] border border-line bg-[var(--field-bg)] p-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <label
+                      htmlFor="ssh-keepalive-switch"
+                      className="min-w-0 flex-1 cursor-pointer"
+                    >
+                      <span className="block text-[0.78rem] font-semibold text-ink">
+                        SSH keep-alive
+                      </span>
+                      <span className="block text-[0.71rem] text-ink-muted">
+                        Probe idle sessions so NAT timeouts don’t drop them
+                        silently
+                      </span>
+                    </label>
+                    <Switch
+                      id="ssh-keepalive-switch"
+                      checked={connDraft.serverAliveInterval > 0}
+                      onCheckedChange={(checked) =>
+                        updateConnDraft(
+                          "serverAliveInterval",
+                          checked
+                            ? connDraft.serverAliveInterval > 0
+                              ? connDraft.serverAliveInterval
+                              : DEFAULT_CONNECTION_PREFS.serverAliveInterval
+                            : 0,
+                        )
+                      }
+                      aria-label="Enable SSH keep-alive"
+                    />
+                  </div>
+                  <div
+                    className={cn(
+                      "grid gap-3 sm:grid-cols-2",
+                      connDraft.serverAliveInterval <= 0 && "opacity-60",
+                    )}
                   >
-                    {dirty ? "Cancel" : "Close"}
-                  </Button>
-                  <Button
-                    type="button"
-                    disabled={!dirty}
-                    onClick={applyTerminal}
-                  >
-                    <span>Save</span>
-                  </Button>
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="ssh-alive-interval"
+                        className={FIELD_LABEL_CLASS}
+                      >
+                        Interval (seconds)
+                      </Label>
+                      <Input
+                        id="ssh-alive-interval"
+                        type="number"
+                        min={1}
+                        max={300}
+                        disabled={connDraft.serverAliveInterval <= 0}
+                        value={
+                          connDraft.serverAliveInterval > 0
+                            ? connDraft.serverAliveInterval
+                            : DEFAULT_CONNECTION_PREFS.serverAliveInterval
+                        }
+                        onChange={(e) =>
+                          updateConnDraft(
+                            "serverAliveInterval",
+                            Math.max(1, Number(e.currentTarget.value) || 1),
+                          )
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="ssh-alive-count"
+                        className={FIELD_LABEL_CLASS}
+                      >
+                        Max missed probes
+                      </Label>
+                      <Input
+                        id="ssh-alive-count"
+                        type="number"
+                        min={1}
+                        max={20}
+                        disabled={connDraft.serverAliveInterval <= 0}
+                        value={connDraft.serverAliveCountMax}
+                        onChange={(e) =>
+                          updateConnDraft(
+                            "serverAliveCountMax",
+                            Number(e.currentTarget.value) || 1,
+                          )
+                        }
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <label
+                      htmlFor="tcp-keepalive-switch"
+                      className="min-w-0 flex-1 cursor-pointer"
+                    >
+                      <span className="block text-[0.78rem] font-semibold text-ink">
+                        TCP keep-alive
+                      </span>
+                      <span className="block text-[0.71rem] text-ink-muted">
+                        Send low-level probes on the network connection
+                      </span>
+                    </label>
+                    <Switch
+                      id="tcp-keepalive-switch"
+                      checked={connDraft.tcpKeepAlive}
+                      onCheckedChange={(checked) =>
+                        updateConnDraft("tcpKeepAlive", checked)
+                      }
+                      aria-label="Enable TCP keep-alive"
+                    />
+                  </div>
                 </div>
+
+                <div className="space-y-3 rounded-[var(--radius-sm)] border border-line bg-[var(--field-bg)] p-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <label
+                      htmlFor="auto-reconnect-switch"
+                      className="min-w-0 flex-1 cursor-pointer"
+                    >
+                      <span className="block text-[0.78rem] font-semibold text-ink">
+                        Auto-reconnect
+                      </span>
+                      <span className="block text-[0.71rem] text-ink-muted">
+                        After a ready SSH session drops, retry with backoff
+                      </span>
+                    </label>
+                    <Switch
+                      id="auto-reconnect-switch"
+                      checked={connDraft.autoReconnect}
+                      onCheckedChange={(checked) =>
+                        updateConnDraft("autoReconnect", checked)
+                      }
+                      aria-label="Enable auto-reconnect"
+                    />
+                  </div>
+                  <div
+                    className={cn(
+                      "grid gap-3 sm:grid-cols-2",
+                      !connDraft.autoReconnect && "opacity-60",
+                    )}
+                  >
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="auto-reconnect-attempts"
+                        className={FIELD_LABEL_CLASS}
+                      >
+                        Max attempts
+                      </Label>
+                      <Input
+                        id="auto-reconnect-attempts"
+                        type="number"
+                        min={1}
+                        max={20}
+                        disabled={!connDraft.autoReconnect}
+                        value={connDraft.autoReconnectMaxAttempts}
+                        onChange={(e) =>
+                          updateConnDraft(
+                            "autoReconnectMaxAttempts",
+                            Number(e.currentTarget.value) || 1,
+                          )
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="auto-reconnect-delay"
+                        className={FIELD_LABEL_CLASS}
+                      >
+                        Base delay (seconds)
+                      </Label>
+                      <Input
+                        id="auto-reconnect-delay"
+                        type="number"
+                        min={0.25}
+                        max={30}
+                        step={0.25}
+                        disabled={!connDraft.autoReconnect}
+                        value={
+                          Math.round(
+                            (connDraft.autoReconnectBaseDelayMs / 1000) * 100,
+                          ) / 100
+                        }
+                        onChange={(e) => {
+                          const seconds = Number(e.currentTarget.value);
+                          updateConnDraft(
+                            "autoReconnectBaseDelayMs",
+                            Number.isFinite(seconds)
+                              ? Math.round(seconds * 1000)
+                              : DEFAULT_CONNECTION_PREFS.autoReconnectBaseDelayMs,
+                          );
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <OutputRulesSection />
               </div>
             </div>
           ) : (
@@ -914,10 +1116,7 @@ export function SettingsDialog({
                 >
                   {securityOn ? (
                     <div className="flex flex-col gap-1.5">
-                      <Label
-                        htmlFor="mp-current"
-                        className="text-[0.78rem] font-semibold"
-                      >
+                      <Label htmlFor="mp-current" className={FIELD_LABEL_CLASS}>
                         Current master password
                       </Label>
                       <SecretInput
@@ -934,10 +1133,7 @@ export function SettingsDialog({
                   ) : null}
 
                   <div className="flex flex-col gap-1.5">
-                    <Label
-                      htmlFor="mp-new"
-                      className="text-[0.78rem] font-semibold"
-                    >
+                    <Label htmlFor="mp-new" className={FIELD_LABEL_CLASS}>
                       {securityOn ? "New master password" : "Master password"}
                     </Label>
                     <SecretInput
@@ -951,10 +1147,7 @@ export function SettingsDialog({
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <Label
-                      htmlFor="mp-confirm"
-                      className="text-[0.78rem] font-semibold"
-                    >
+                    <Label htmlFor="mp-confirm" className={FIELD_LABEL_CLASS}>
                       Confirm master password
                     </Label>
                     <SecretInput
@@ -1009,12 +1202,20 @@ export function SettingsDialog({
                   </div>
 
                   <div className="flex items-center justify-between gap-3">
-                    <Label
+                    <label
                       htmlFor="auto-lock-enabled"
-                      className="text-[0.8125rem] font-semibold"
+                      className={cn(
+                        "min-w-0 flex-1",
+                        securityOn ? "cursor-pointer" : "cursor-default",
+                      )}
                     >
-                      Auto-lock after inactivity
-                    </Label>
+                      <span className="block text-[0.78rem] font-semibold text-ink">
+                        Auto-lock after inactivity
+                      </span>
+                      <span className="block text-[0.71rem] text-ink-muted">
+                        Lock automatically when you’re idle
+                      </span>
+                    </label>
                     <Switch
                       id="auto-lock-enabled"
                       checked={securityPrefs.autoLockEnabled}
@@ -1027,10 +1228,16 @@ export function SettingsDialog({
                     />
                   </div>
 
-                  <div className="flex flex-col gap-1.5">
+                  <div
+                    className={cn(
+                      "flex flex-col gap-1.5",
+                      (!securityOn || !securityPrefs.autoLockEnabled) &&
+                        "opacity-60",
+                    )}
+                  >
                     <Label
                       htmlFor="auto-lock-minutes"
-                      className="text-[0.78rem] font-semibold"
+                      className={FIELD_LABEL_CLASS}
                     >
                       Idle timeout
                     </Label>
@@ -1060,12 +1267,20 @@ export function SettingsDialog({
                   </div>
 
                   <div className="flex items-center justify-between gap-3">
-                    <Label
+                    <label
                       htmlFor="lock-on-blur"
-                      className="text-[0.8125rem] font-semibold"
+                      className={cn(
+                        "min-w-0 flex-1",
+                        securityOn ? "cursor-pointer" : "cursor-default",
+                      )}
                     >
-                      Lock when app is hidden
-                    </Label>
+                      <span className="block text-[0.78rem] font-semibold text-ink">
+                        Lock when app is hidden
+                      </span>
+                      <span className="block text-[0.71rem] text-ink-muted">
+                        Require unlock after Foxinal leaves the foreground
+                      </span>
+                    </label>
                     <Switch
                       id="lock-on-blur"
                       checked={securityPrefs.lockOnBlurEnabled}
@@ -1089,10 +1304,7 @@ export function SettingsDialog({
                       plaintext and opens Foxinal unlocked.
                     </p>
                     <div className="flex flex-col gap-1.5">
-                      <Label
-                        htmlFor="mp-remove"
-                        className="text-[0.78rem] font-semibold"
-                      >
+                      <Label htmlFor="mp-remove" className={FIELD_LABEL_CLASS}>
                         Confirm master password
                       </Label>
                       <SecretInput
@@ -1211,6 +1423,44 @@ export function SettingsDialog({
           </div>
           )}
         </Tabs>
+
+        {section === "terminal" || dirty ? (
+          <div className="mt-3 flex shrink-0 items-center justify-between gap-3 border-t border-line pt-3">
+            <p
+              className={cn(
+                "m-0 min-w-0 text-[0.72rem] text-ink-muted transition-opacity",
+                dirty ? "opacity-100" : "opacity-0",
+              )}
+              aria-live="polite"
+            >
+              Unsaved changes
+              {dirty && section !== "terminal" ? " · Terminal" : ""}
+            </p>
+            <div className="flex shrink-0 gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  if (dirty) {
+                    discardTerminalDraft();
+                    if (section !== "terminal") return;
+                  } else {
+                    onClose();
+                  }
+                }}
+              >
+                {dirty ? "Cancel" : "Close"}
+              </Button>
+              <Button
+                type="button"
+                disabled={!dirty}
+                onClick={applyTerminal}
+              >
+                <span>Save</span>
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </DialogContent>
     </Dialog>
   );

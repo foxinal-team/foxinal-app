@@ -196,6 +196,9 @@ fn prepare_ssh_launch(
     username: String,
     auth_method: String,
     private_key: String,
+    server_alive_interval: Option<u32>,
+    server_alive_count_max: Option<u32>,
+    tcp_keep_alive: Option<bool>,
 ) -> Result<SshLaunch, String> {
     let address = address.trim();
     let username = username.trim();
@@ -244,6 +247,9 @@ fn prepare_ssh_launch(
         temp_key_path.as_deref(),
         username,
         address,
+        server_alive_interval.unwrap_or(30),
+        server_alive_count_max.unwrap_or(3).max(1),
+        tcp_keep_alive.unwrap_or(true),
     );
 
     let env = HashMap::new();
@@ -264,6 +270,9 @@ fn build_ssh_launch_args(
     temp_key_path: Option<&std::path::Path>,
     username: &str,
     address: &str,
+    server_alive_interval: u32,
+    server_alive_count_max: u32,
+    tcp_keep_alive: bool,
 ) -> Vec<String> {
     let mut args = vec![
         "-p".to_string(),
@@ -275,11 +284,17 @@ fn build_ssh_launch_args(
         "-o".to_string(),
         format!("GlobalKnownHostsFile={}", global_known_hosts),
         "-o".to_string(),
-        "ServerAliveInterval=30".to_string(),
+        format!("ServerAliveInterval={server_alive_interval}"),
         "-o".to_string(),
-        "ServerAliveCountMax=3".to_string(),
+        format!(
+            "ServerAliveCountMax={}",
+            server_alive_count_max.max(1)
+        ),
         "-o".to_string(),
-        "TCPKeepAlive=yes".to_string(),
+        format!(
+            "TCPKeepAlive={}",
+            if tcp_keep_alive { "yes" } else { "no" }
+        ),
         "-tt".to_string(),
     ];
 
@@ -605,14 +620,39 @@ mod tests {
             None,
             "ubuntu",
             "10.0.0.1",
+            30,
+            3,
+            true,
         );
 
         assert!(args.contains(&"-p".to_string()));
         assert!(args.contains(&"22".to_string()));
         assert!(args.contains(&"UserKnownHostsFile=/tmp/known_hosts".to_string()));
         assert!(args.contains(&"ServerAliveInterval=30".to_string()));
+        assert!(args.contains(&"ServerAliveCountMax=3".to_string()));
+        assert!(args.contains(&"TCPKeepAlive=yes".to_string()));
         assert!(args.contains(&"PreferredAuthentications=password,keyboard-interactive".to_string()));
         assert_eq!(args.last().unwrap(), "ubuntu@10.0.0.1");
+    }
+
+    #[test]
+    fn test_build_ssh_launch_args_custom_keepalive() {
+        let known_hosts = std::path::Path::new("/tmp/known_hosts");
+        let args = build_ssh_launch_args(
+            22,
+            known_hosts,
+            "/dev/null",
+            "password",
+            None,
+            "ubuntu",
+            "10.0.0.1",
+            0,
+            5,
+            false,
+        );
+        assert!(args.contains(&"ServerAliveInterval=0".to_string()));
+        assert!(args.contains(&"ServerAliveCountMax=5".to_string()));
+        assert!(args.contains(&"TCPKeepAlive=no".to_string()));
     }
 
     #[test]
@@ -627,6 +667,9 @@ mod tests {
             Some(key_path),
             "admin",
             "server.com",
+            30,
+            3,
+            true,
         );
 
         assert!(args.contains(&"2222".to_string()));

@@ -33,6 +33,7 @@ import {
 import type { SessionTab, SplitDirection, TerminalSession } from "@/lib/sessions";
 import { isApplePlatform } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
+import type { ConnectionPrefs } from "@/settings/connectionPrefs";
 import type { TerminalPrefs } from "@/settings/terminalPrefs";
 
 type SessionTabsBarProps = {
@@ -42,6 +43,7 @@ type SessionTabsBarProps = {
   detachedTabIds: Set<string>;
   allSavedHosts: HostItem[];
   terminalPrefs: TerminalPrefs;
+  connectionPrefs: ConnectionPrefs;
   appTheme: string;
   onSelectTab: (id: string) => void;
   onCloseTab: (id: string) => void;
@@ -68,6 +70,7 @@ export function SessionTabsBar({
   detachedTabIds,
   allSavedHosts,
   terminalPrefs,
+  connectionPrefs,
   appTheme,
   onSelectTab,
   onCloseTab,
@@ -847,6 +850,7 @@ export function SessionTabsBar({
                   onSetActivePane={onSetActivePane}
                   onUpdateRatio={onUpdateSplitRatio}
                   terminalPrefs={terminalPrefs}
+                  connectionPrefs={connectionPrefs}
                   appTheme={appTheme}
                 />
               )}

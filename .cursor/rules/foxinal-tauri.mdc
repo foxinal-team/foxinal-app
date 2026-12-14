@@ -37,7 +37,7 @@ SSH connection manager (in progress). Local-first dashboard (nested groups + SSH
 - **Styling:** Tailwind v4 tokens + shadcn in `src/index.css` only — screens use utilities + shadcn (no BEM / no `features.css`). Shared: `Atmosphere`, `ThemeToggle`, `DialogIcon`, `ConnectionOverlay`
 - **xterm FitAddon:** never pad the measure host; put padding on `.xterm` inside `.fox-xterm-host` (`src/styles/xterm-host.css` imported by TerminalView) or the last row clips
 - Inventory dialogs + `SettingsDialog` use shadcn Dialog (`open` / `onOpenChange`)
-- Settings tabs: only active panel mounted (no `forceMount`); body height animates via ResizeObserver
+- Settings tabs: label+icon always visible; only active panel mounted (no `forceMount`); body height animates via ResizeObserver; Terminal prefs are draft+Save (footer stays when dirty across tabs); output rules apply immediately
 - Shared UI: `src/components/{BrandMark,ThemeToggle,Dashboard,TerminalView,ConnectionOverlay,Atmosphere,DialogIcon}.tsx`
 - Hooks: `src/hooks/{useTheme,useLockGuards}.ts`
 - `cn` from `@/lib/utils`; use `@/` imports across features
@@ -79,7 +79,7 @@ src/
 - Password auth auto-types when SSH password prompt appears; temp keys cleaned via `cleanup_ssh_temp`
 - Terminal clipboard: Ctrl+Shift+C/V (Linux/Windows), ⌘C/⌘V (macOS), Ctrl/Shift+Insert — prefer browser paste event; native `arboard` via `spawn_blocking` as fallback (`wayland-data-control` on Linux)
 - PTY: vendored `src-tauri/crates/tauri-plugin-pty` — blocking read/wait moved to `spawn_blocking` (upstream freezes multi-session apps on Linux)
-- SSH launch (`prepare_ssh_launch`): Foxinal `ssh_known_hosts` in app data (`StrictHostKeyChecking=accept-new`, ignores `~/.ssh` / global known_hosts); keepalive `ServerAliveInterval=30` / `CountMax=3` / `TCPKeepAlive=yes`
+- SSH launch (`prepare_ssh_launch`): Foxinal `ssh_known_hosts` in app data (`StrictHostKeyChecking=accept-new`, ignores `~/.ssh` / global known_hosts); keepalive from `foxinal-connection-prefs` (`ServerAliveInterval` / `CountMax` / `TCPKeepAlive`); **auto-reconnect** after ready drop (backoff + Cancel; skip auth/host-key failures)
 - SFTP + host-health `ssh2` sessions verify the same `ssh_known_hosts` (TOFU accept-new; mismatch → “Host key verification failed”)
 - Host key mismatch → overlay **Trust host & retry** (`clear_ssh_host_key` then reconnect)
 - Connection fail / disconnect overlay → **Show logs** (captured SSH/PTY output, copyable)
