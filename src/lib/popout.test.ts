@@ -1,17 +1,35 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import {
+  applyPopoutSecrets,
   buildPopoutUrl,
   clearPopoutTabData,
   closeDetachedWindow,
+  extractPopoutSecrets,
   focusDetachedWindow,
   loadPopoutTabData,
   openDetachedWindow,
   parsePopoutParams,
   POPOUT_STORAGE_PREFIX,
+  redactSessionTab,
   savePopoutTabData,
 } from "./popout";
-import { createLocalTab } from "./sessions";
+import { createHostTab, createLocalTab } from "./sessions";
+import type { HostItem } from "@/inventory/types";
+
+const mockHost: HostItem = {
+  id: "host-1",
+  kind: "host",
+  name: "Prod",
+  address: "10.0.0.1",
+  port: 22,
+  username: "root",
+  authMethod: "password",
+  password: "s3cret",
+  privateKey: "",
+  parentId: null,
+  createdAt: 1,
+};
 
 describe("Popout Window Utilities (Multi-Window Subsystem)", () => {
   beforeEach(() => {
@@ -50,6 +68,40 @@ describe("Popout Window Utilities (Multi-Window Subsystem)", () => {
     });
   });
 
+  describe("Secret redaction", () => {
+    it("redacts password and privateKey from persisted tab JSON", () => {
+      const tab = createHostTab(mockHost);
+      savePopoutTabData(tab.id, tab);
+
+      const raw = localStorage.getItem(`${POPOUT_STORAGE_PREFIX}${tab.id}`);
+      expect(raw).toBeTruthy();
+      expect(raw).not.toContain("s3cret");
+
+      const loaded = loadPopoutTabData(tab.id);
+      expect(loaded).not.toBeNull();
+      if (!loaded || loaded.session.kind !== "ssh") {
+        throw new Error("Expected SSH tab");
+      }
+      expect(loaded.session.host.password).toBe("");
+      expect(loaded.session.host.privateKey).toBe("");
+      expect(loaded.session.host.address).toBe("10.0.0.1");
+    });
+
+    it("extracts and re-applies secrets round-trip", () => {
+      const tab = createHostTab(mockHost);
+      const secrets = extractPopoutSecrets(tab);
+      expect(secrets).toEqual([
+        { hostId: "host-1", password: "s3cret", privateKey: "" },
+      ]);
+
+      const redacted = redactSessionTab(tab);
+      const restored = applyPopoutSecrets(redacted, secrets);
+      expect(restored.session.kind).toBe("ssh");
+      if (restored.session.kind !== "ssh") throw new Error("expected ssh");
+      expect(restored.session.host.password).toBe("s3cret");
+    });
+  });
+
   describe("Storage Persistence (save, load, clear)", () => {
     it("saves and loads SessionTab cleanly from localStorage", () => {
       const tab = createLocalTab();
@@ -85,19 +137,36 @@ describe("Popout Window Utilities (Multi-Window Subsystem)", () => {
     it("invokes open_detached_window with correct label, title, and URL", async () => {
       const tab = createLocalTab();
       tab.title = "Production DB";
-      vi.mocked(invoke).mockResolvedValueOnce(undefined);
+      vi.mocked(invoke).mockResolvedValue(undefined);
 
       await openDetachedWindow(tab, "terminal");
 
+      expect(invoke).toHaveBeenCalledWith("store_popout_secrets", {
+        tabId: tab.id,
+        secrets: [],
+      });
       expect(invoke).toHaveBeenCalledWith("open_detached_window", {
         label: `popout-${tab.id}`,
         title: "Production DB — Foxinal",
         url: `/?popout=true&tabId=${tab.id}&kind=terminal`,
       });
 
-      // INVARIANT: Tab data must be saved to storage before window opens
       const saved = loadPopoutTabData(tab.id);
       expect(saved?.id).toBe(tab.id);
+    });
+
+    it("stores host secrets in Rust memory when popping out an SSH tab", async () => {
+      const tab = createHostTab(mockHost);
+      vi.mocked(invoke).mockResolvedValue(undefined);
+
+      await openDetachedWindow(tab, "terminal");
+
+      expect(invoke).toHaveBeenCalledWith("store_popout_secrets", {
+        tabId: tab.id,
+        secrets: [{ hostId: "host-1", password: "s3cret", privateKey: "" }],
+      });
+      const raw = localStorage.getItem(`${POPOUT_STORAGE_PREFIX}${tab.id}`);
+      expect(raw).not.toContain("s3cret");
     });
 
     it("invokes focus_window with target window label", async () => {

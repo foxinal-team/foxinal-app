@@ -5,10 +5,9 @@ import {
   clearPopoutTabData,
   closeDetachedWindow,
   focusDetachedWindow,
-  loadPopoutTabData,
+  loadPopoutTabDataHydrated,
   openDetachedWindow,
   REATTACH_EVENT,
-  savePopoutTabData,
   type ReattachPayload,
 } from "@/lib/popout";
 import {
@@ -57,25 +56,36 @@ export function useSessionTabs(onActivateSessionView: () => void, onAllTabsClose
     let active = true;
     try {
       listen<ReattachPayload>(REATTACH_EVENT, (event) => {
-        const payload = event.payload;
-        if (!payload || !payload.tabId) return;
-        const { tabId, tab: incomingTab } = payload;
-        const latestTab = incomingTab || loadPopoutTabData(tabId);
+        void (async () => {
+          const payload = event.payload;
+          if (!payload || !payload.tabId) return;
+          const { tabId, tab: incomingTab } = payload;
+          const latestTab =
+            incomingTab || (await loadPopoutTabDataHydrated(tabId));
 
-        setDetachedTabIds((prev) => {
-          const next = new Set(prev);
-          next.delete(tabId);
-          return next;
-        });
+          setDetachedTabIds((prev) => {
+            const next = new Set(prev);
+            next.delete(tabId);
+            return next;
+          });
 
-        if (latestTab) {
-          setTabs((prev) => prev.map((t) => (t.id === tabId ? latestTab : t)));
-        }
-        clearPopoutTabData(tabId);
-        closeDetachedWindow(tabId).catch(() => {});
-        setActiveTabId(tabId);
-        onActivateSessionView();
-        toast.success(`Session "${latestTab?.title ?? "Terminal"}" re-attached.`);
+          if (latestTab) {
+            setTabs((prev) => {
+              const exists = prev.some((t) => t.id === tabId);
+              if (exists) {
+                return prev.map((t) => (t.id === tabId ? latestTab : t));
+              }
+              return [...prev, latestTab];
+            });
+          }
+          clearPopoutTabData(tabId);
+          closeDetachedWindow(tabId).catch(() => {});
+          setActiveTabId(tabId);
+          onActivateSessionView();
+          toast.success(
+            `Session "${latestTab?.title ?? "Terminal"}" re-attached.`,
+          );
+        })();
       })
         .then((fn) => {
           if (!active) fn();
@@ -94,7 +104,6 @@ export function useSessionTabs(onActivateSessionView: () => void, onAllTabsClose
 
   async function handleDetachTab(tab: SessionTab) {
     try {
-      savePopoutTabData(tab.id, tab);
       await openDetachedWindow(tab);
       setDetachedTabIds((prev) => new Set(prev).add(tab.id));
       toast.info(`Tab "${tab.title}" popped out into separate window.`);
@@ -104,7 +113,7 @@ export function useSessionTabs(onActivateSessionView: () => void, onAllTabsClose
   }
 
   async function handleReattachTab(tabId: string) {
-    const latestTab = loadPopoutTabData(tabId);
+    const latestTab = await loadPopoutTabDataHydrated(tabId);
     setDetachedTabIds((prev) => {
       const next = new Set(prev);
       next.delete(tabId);
@@ -112,7 +121,13 @@ export function useSessionTabs(onActivateSessionView: () => void, onAllTabsClose
     });
 
     if (latestTab) {
-      setTabs((prev) => prev.map((t) => (t.id === tabId ? latestTab : t)));
+      setTabs((prev) => {
+        const exists = prev.some((t) => t.id === tabId);
+        if (exists) {
+          return prev.map((t) => (t.id === tabId ? latestTab : t));
+        }
+        return [...prev, latestTab];
+      });
     }
     clearPopoutTabData(tabId);
     closeDetachedWindow(tabId).catch(() => {});

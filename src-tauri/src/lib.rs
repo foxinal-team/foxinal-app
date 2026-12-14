@@ -7,6 +7,7 @@ use std::process::Command;
 use tauri::{AppHandle, Manager};
 
 mod health;
+mod popout;
 mod sftp;
 
 use sftp::{
@@ -20,7 +21,7 @@ use sftp::{
 
 const KNOWN_HOSTS_FILE: &str = "ssh_known_hosts";
 
-fn app_known_hosts_path(app: &AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn app_known_hosts_path(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .app_data_dir()
@@ -424,6 +425,7 @@ pub fn run() {
         .plugin(tauri_plugin_pty::init())
         .manage(SftpState::default())
         .manage(health::HealthState::default())
+        .manage(popout::PopoutSecretStore::default())
         .invoke_handler(tauri::generate_handler![
             greet,
             default_shell,
@@ -437,6 +439,11 @@ pub fn run() {
             open_detached_window,
             focus_window,
             close_window,
+            popout::store_popout_secrets,
+            popout::get_popout_secrets,
+            popout::clear_popout_secrets,
+            popout::clear_all_popout_secrets,
+            popout::close_all_popout_windows,
             fs_home_dir,
             fs_list_dir,
             fs_parent_dir,

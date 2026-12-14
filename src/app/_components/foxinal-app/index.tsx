@@ -21,7 +21,7 @@ import { hasMasterPassword } from "@/security/masterPassword";
 import { loadSecurityPrefs, type SecurityPrefs } from "@/security/prefs";
 import { unlockApp } from "@/security/session";
 import { APP_VERSION } from "@/lib/version";
-import { parsePopoutParams } from "@/lib/popout";
+import { lockDetachedSessions, parsePopoutParams } from "@/lib/popout";
 import { PopoutWindowContainer } from "@/components/popout-window-container";
 
 /** Unlocked app session — local-only until server sync exists. */
@@ -63,6 +63,7 @@ export function FoxinalApp() {
   const { theme, cycleTheme, label: themeLabel } = useTheme();
 
   function handleLock() {
+    void lockDetachedSessions();
     setPassword("");
     setError("");
     setUnlocked(null);

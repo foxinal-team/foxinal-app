@@ -8,10 +8,13 @@ import {
   hasMasterPassword,
   loadMasterPasswordRecord,
   MASTER_PASSWORD_MIN_LENGTH,
+  MASTER_PASSWORD_RECORD_V1,
+  MASTER_PASSWORD_RECORD_V2,
   MASTER_PASSWORD_STORAGE_KEY,
   restoreMasterPasswordRecord,
   unlockWithPassword,
   validateMasterPasswordInput,
+  verifierFromKeyBits,
 } from "./masterPassword";
 
 describe("masterPassword security module (Hardened Invariant Tests)", () => {
@@ -67,6 +70,7 @@ describe("masterPassword security module (Hardened Invariant Tests)", () => {
       expect(res1.ok).toBe(true);
       const rec1 = loadMasterPasswordRecord()!;
       expect(rec1).toBeDefined();
+      expect(rec1.version).toBe(MASTER_PASSWORD_RECORD_V2);
 
       localStorage.clear();
       const res2 = await createMasterPassword("password-number-one");
@@ -78,6 +82,21 @@ describe("masterPassword security module (Hardened Invariant Tests)", () => {
       expect(rec1.salt).not.toBe(rec2.salt);
       expect(rec1.hash).not.toBe(rec2.hash);
       expect(rec1.iterations).toBeGreaterThanOrEqual(100_000);
+    });
+
+    it("never persists raw AES key material as the stored verifier (v2)", async () => {
+      const password = "correct-horse-battery-staple";
+      const created = await createMasterPassword(password);
+      expect(created.ok).toBe(true);
+      const rec = loadMasterPasswordRecord()!;
+      const salt = base64ToBytes(rec.salt);
+      const { bits } = await deriveVaultKey(password, salt, rec.iterations);
+      const stored = base64ToBytes(rec.hash);
+      const expectedVerifier = await verifierFromKeyBits(bits);
+
+      // Stored hash must be SHA-256(key bits), not the key bits themselves.
+      expect(Array.from(stored)).toEqual(Array.from(expectedVerifier));
+      expect(Array.from(stored)).not.toEqual(Array.from(bits));
     });
 
     it("unlocks cleanly with correct password and derives a usable AES-GCM key", async () => {
@@ -133,7 +152,7 @@ describe("masterPassword security module (Hardened Invariant Tests)", () => {
 
     it("supports atomic clearing and restoring master password records", () => {
       const dummyRecord = {
-        version: 1 as const,
+        version: MASTER_PASSWORD_RECORD_V2,
         salt: bytesToBase64(new Uint8Array(16).fill(1)),
         hash: bytesToBase64(new Uint8Array(32).fill(2)),
         iterations: 100_000,
@@ -143,6 +162,45 @@ describe("masterPassword security module (Hardened Invariant Tests)", () => {
       clearMasterPasswordRecord();
       expect(hasMasterPassword()).toBe(false);
       expect(loadMasterPasswordRecord()).toBeNull();
+    });
+
+    it("migrates legacy v1 records to v2 on successful unlock without changing the AES key", async () => {
+      const password = "legacy-master-password";
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const { key: originalKey, bits } = await deriveVaultKey(
+        password,
+        salt,
+        10_000,
+      );
+      restoreMasterPasswordRecord({
+        version: MASTER_PASSWORD_RECORD_V1,
+        salt: bytesToBase64(salt),
+        hash: bytesToBase64(bits),
+        iterations: 10_000,
+      });
+
+      const unlocked = await unlockWithPassword(password);
+      expect(unlocked.ok).toBe(true);
+      if (!unlocked.ok) throw new Error("Expected legacy unlock to succeed");
+
+      const migrated = loadMasterPasswordRecord()!;
+      expect(migrated.version).toBe(MASTER_PASSWORD_RECORD_V2);
+      expect(migrated.salt).toBe(bytesToBase64(salt));
+      expect(migrated.iterations).toBe(10_000);
+      expect(base64ToBytes(migrated.hash)).not.toEqual(bits);
+      expect(Array.from(base64ToBytes(migrated.hash))).toEqual(
+        Array.from(await verifierFromKeyBits(bits)),
+      );
+
+      // Same key material after migration — vault ciphertext stays decryptable.
+      const again = await unlockWithPassword(password);
+      expect(again.ok).toBe(true);
+      if (!again.ok) throw new Error("Expected post-migration unlock to succeed");
+      expect(again.key.algorithm.name).toBe(originalKey.algorithm.name);
+      expect((again.key.algorithm as AesKeyAlgorithm).length).toBe(256);
+
+      const wrong = await unlockWithPassword("not-the-legacy-password");
+      expect(wrong.ok).toBe(false);
     });
   });
 

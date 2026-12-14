@@ -16,7 +16,7 @@ import type { HostItem } from "@/inventory/types";
 import {
   clearPopoutTabData,
   closeDetachedWindow,
-  loadPopoutTabData,
+  loadPopoutTabDataHydrated,
   REATTACH_EVENT,
   savePopoutTabData,
   type ReattachPayload,
@@ -46,13 +46,24 @@ export function PopoutWindowContainer({
 }: PopoutWindowContainerProps) {
   const { theme, cycleTheme, label: themeLabel } = useTheme();
   const [terminalPrefs] = useState<TerminalPrefs>(() => loadTerminalPrefs());
-  const [tab, setTab] = useState<SessionTab | null>(() =>
-    loadPopoutTabData(tabId),
-  );
+  const [tab, setTab] = useState<SessionTab | null>(null);
+  const [ready, setReady] = useState(false);
   const [hosts] = useState<HostItem[]>(() => {
     const inv = loadInventory();
     return inv.items.filter((item): item is HostItem => item.kind === "host");
   });
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadPopoutTabDataHydrated(tabId).then((hydrated) => {
+      if (cancelled) return;
+      setTab(hydrated);
+      setReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [tabId]);
 
   // Re-attach back to main window
   async function handleReattach() {
@@ -114,14 +125,17 @@ export function PopoutWindowContainer({
     if (!tab) return;
     const nextTree = removeLeafFromTree(tab.layout, leafId);
     if (!nextTree) {
-      handleCloseWindow();
+      void handleCloseWindow();
       return;
     }
+    const remainingLeaves = collectLeaves(nextTree);
     const updated: SessionTab = {
       ...tab,
       layout: nextTree,
       activePaneId:
-        tab.activePaneId === leafId ? nextTree.id : tab.activePaneId,
+        tab.activePaneId === leafId
+          ? remainingLeaves[0]?.id || ""
+          : tab.activePaneId,
     };
     setTab(updated);
     savePopoutTabData(tab.id, updated);
@@ -186,7 +200,7 @@ export function PopoutWindowContainer({
 
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  });
+  }, [tab]);
 
   // Automatically signal re-attachment on window unload so session isn't lost
   useEffect(() => {
@@ -200,12 +214,21 @@ export function PopoutWindowContainer({
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [tab]);
 
+  if (!ready) {
+    return (
+      <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-canvas p-6 text-ink">
+        <BrandMark />
+        <p className="text-sm text-ink-muted">Loading session…</p>
+      </div>
+    );
+  }
+
   if (!tab) {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-canvas p-6 text-ink">
         <BrandMark />
         <p className="text-sm text-ink-muted">
-          Session data not found or has been closed.
+          Session data not found, locked, or has been closed.
         </p>
         <Button variant="outline" size="sm" onClick={handleCloseWindow}>
           Close Window

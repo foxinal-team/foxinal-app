@@ -22,9 +22,11 @@ pub use remote::{
 };
 pub use transfer::{cancel_sftp_transfer, transfer_entries};
 
-use ssh2::Session;
+use ssh2::{CheckResult, KnownHostFileKind, Session};
 use std::collections::HashMap;
+use std::fs;
 use std::net::TcpStream;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -38,6 +40,8 @@ pub(crate) struct SessionAuth {
     pub(crate) password: String,
     pub(crate) private_key: String,
     pub(crate) endpoint: String,
+    /// Foxinal app-data `ssh_known_hosts` (same file as OpenSSH terminal launches).
+    pub(crate) known_hosts_path: PathBuf,
 }
 
 pub(crate) struct LiveSession {
@@ -97,6 +101,57 @@ pub(crate) fn get_auth(state: &SftpState, session_id: &str) -> Result<SessionAut
         .ok_or_else(|| "SFTP session not connected. Select the host again.".to_string())
 }
 
+/// Verify (or TOFU-accept) the remote host key against Foxinal's known_hosts.
+/// Mirrors OpenSSH `StrictHostKeyChecking=accept-new` used by terminal SSH.
+pub(crate) fn verify_host_key(
+    session: &Session,
+    address: &str,
+    port: u16,
+    known_hosts_path: &Path,
+) -> Result<(), String> {
+    if let Some(parent) = known_hosts_path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Could not create known_hosts directory: {e}"))?;
+    }
+    if !known_hosts_path.exists() {
+        fs::File::create(known_hosts_path)
+            .map_err(|e| format!("Could not create known_hosts file: {e}"))?;
+    }
+
+    let mut known = session
+        .known_hosts()
+        .map_err(|e| format!("Could not open known_hosts: {e}"))?;
+    // Empty / missing entries are fine — read_file returns an error only on I/O/parse failure.
+    let _ = known.read_file(known_hosts_path, KnownHostFileKind::OpenSSH);
+
+    let (key, key_type) = session
+        .host_key()
+        .ok_or_else(|| "SSH server did not present a host key.".to_string())?;
+
+    match known.check_port(address, port, key) {
+        CheckResult::Match => Ok(()),
+        CheckResult::Mismatch => Err(
+            "Host key verification failed. The host key does not match Foxinal's known_hosts."
+                .into(),
+        ),
+        CheckResult::NotFound => {
+            let host_entry = if port == 22 {
+                address.to_string()
+            } else {
+                format!("[{address}]:{port}")
+            };
+            known
+                .add(&host_entry, key, "foxinal", key_type.into())
+                .map_err(|e| format!("Could not trust new host key: {e}"))?;
+            known
+                .write_file(known_hosts_path, KnownHostFileKind::OpenSSH)
+                .map_err(|e| format!("Could not write known_hosts: {e}"))?;
+            Ok(())
+        }
+        CheckResult::Failure => Err("Host key verification failed.".into()),
+    }
+}
+
 pub(crate) fn establish_session(auth: &SessionAuth) -> Result<Session, String> {
     let tcp = TcpStream::connect((auth.address.as_str(), auth.port))
         .map_err(|e| format!("Connection failed: {e}"))?;
@@ -110,6 +165,13 @@ pub(crate) fn establish_session(auth: &SessionAuth) -> Result<Session, String> {
     session
         .handshake()
         .map_err(|e| format!("SSH handshake failed: {e}"))?;
+
+    verify_host_key(
+        &session,
+        auth.address.as_str(),
+        auth.port,
+        &auth.known_hosts_path,
+    )?;
 
     if auth.auth_method == "key" {
         let key = auth.private_key.trim();

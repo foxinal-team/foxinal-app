@@ -18,6 +18,7 @@ use tauri::State;
 
 #[tauri::command]
 pub async fn sftp_connect(
+    app: tauri::AppHandle,
     state: State<'_, SftpState>,
     address: String,
     port: u16,
@@ -38,6 +39,7 @@ pub async fn sftp_connect(
         return Err("Invalid SSH port.".into());
     }
 
+    let known_hosts_path = crate::app_known_hosts_path(&app)?;
     let endpoint = format!("{username}@{address}:{port}");
     let auth = SessionAuth {
         address,
@@ -47,6 +49,7 @@ pub async fn sftp_connect(
         password,
         private_key,
         endpoint: endpoint.clone(),
+        known_hosts_path,
     };
 
     let (session_id, live) = tauri::async_runtime::spawn_blocking(move || {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { emit } from "@tauri-apps/api/event";
 import { PopoutWindowContainer } from "@/components/popout-window-container";
@@ -49,19 +49,25 @@ describe("PopoutWindowContainer component", () => {
     vi.clearAllMocks();
   });
 
-  it("renders fallback message when tab data is not in storage", () => {
+  it("renders fallback message when tab data is not in storage", async () => {
     render(<PopoutWindowContainer tabId="missing-id" />);
-    expect(screen.getByText("Session data not found or has been closed.")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.getByText("Session data not found, locked, or has been closed."),
+      ).toBeInTheDocument();
+    });
     expect(screen.getByRole("button", { name: "Close Window" })).toBeInTheDocument();
   });
 
-  it("renders detached header bar and terminal host when tab data exists", () => {
+  it("renders detached header bar and terminal host when tab data exists", async () => {
     const tab = createHostTab(mockHost);
     savePopoutTabData(tab.id, tab);
 
     render(<PopoutWindowContainer tabId={tab.id} />);
 
-    expect(screen.getByText("DB Primary")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("DB Primary")).toBeInTheDocument();
+    });
     expect(screen.getByText("postgres@10.0.0.1")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Attach Back" })).toBeInTheDocument();
   });
@@ -73,7 +79,7 @@ describe("PopoutWindowContainer component", () => {
 
     render(<PopoutWindowContainer tabId={tab.id} />);
 
-    const attachBtn = screen.getByRole("button", { name: "Attach Back" });
+    const attachBtn = await screen.findByRole("button", { name: "Attach Back" });
     await user.click(attachBtn);
 
     expect(emit).toHaveBeenCalledWith("foxinal:reattach-session", expect.objectContaining({
@@ -89,7 +95,7 @@ describe("PopoutWindowContainer component", () => {
 
     render(<PopoutWindowContainer tabId={tab.id} />);
 
-    const splitHorizBtn = screen.getByRole("button", { name: "Split H" });
+    const splitHorizBtn = await screen.findByRole("button", { name: "Split H" });
     await user.click(splitHorizBtn);
     await user.keyboard("{Escape}");
 

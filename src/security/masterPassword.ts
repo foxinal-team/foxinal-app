@@ -3,8 +3,16 @@ const STORAGE_KEY = MASTER_PASSWORD_STORAGE_KEY;
 export const ITERATIONS = 100_000;
 const MIN_LENGTH = 8;
 
+/** v1 stored raw PBKDF2 bits as `hash` (same material as the AES key). */
+export const MASTER_PASSWORD_RECORD_V1 = 1;
+/**
+ * v2 stores SHA-256(PBKDF2 bits) as `hash` so the AES key is never persisted.
+ * Vault ciphertext is unchanged — only the verifier encoding migrates.
+ */
+export const MASTER_PASSWORD_RECORD_V2 = 2;
+
 export type MasterPasswordRecord = {
-  version: 1;
+  version: typeof MASTER_PASSWORD_RECORD_V1 | typeof MASTER_PASSWORD_RECORD_V2;
   salt: string;
   hash: string;
   iterations: number;
@@ -32,6 +40,16 @@ function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
     diff |= a[i]! ^ b[i]!;
   }
   return diff === 0;
+}
+
+async function sha256(bytes: Uint8Array): Promise<Uint8Array> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return new Uint8Array(digest);
+}
+
+/** Verifier for v2 records — one-way hash of the AES key material. */
+export async function verifierFromKeyBits(bits: Uint8Array): Promise<Uint8Array> {
+  return sha256(bits);
 }
 
 export async function deriveBits(
@@ -82,15 +100,18 @@ export function loadMasterPasswordRecord(): MasterPasswordRecord | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<MasterPasswordRecord>;
     if (
-      parsed.version !== 1 ||
+      (parsed.version !== MASTER_PASSWORD_RECORD_V1 &&
+        parsed.version !== MASTER_PASSWORD_RECORD_V2) ||
       typeof parsed.salt !== "string" ||
       typeof parsed.hash !== "string" ||
-      typeof parsed.iterations !== "number"
+      typeof parsed.iterations !== "number" ||
+      !Number.isFinite(parsed.iterations) ||
+      parsed.iterations < 1
     ) {
       return null;
     }
     return {
-      version: 1,
+      version: parsed.version,
       salt: parsed.salt,
       hash: parsed.hash,
       iterations: parsed.iterations,
@@ -123,6 +144,32 @@ export function validateMasterPasswordInput(password: string): string | null {
   return null;
 }
 
+async function passwordMatchesRecord(
+  bits: Uint8Array,
+  record: MasterPasswordRecord,
+): Promise<boolean> {
+  const expected = base64ToBytes(record.hash);
+  if (record.version === MASTER_PASSWORD_RECORD_V1) {
+    // Legacy: hash was raw key material (insecure — migrates on unlock).
+    return timingSafeEqual(bits, expected);
+  }
+  const verifier = await verifierFromKeyBits(bits);
+  return timingSafeEqual(verifier, expected);
+}
+
+function migrateRecordToV2(
+  record: MasterPasswordRecord,
+  verifier: Uint8Array,
+): void {
+  if (record.version === MASTER_PASSWORD_RECORD_V2) return;
+  saveMasterPasswordRecord({
+    version: MASTER_PASSWORD_RECORD_V2,
+    salt: record.salt,
+    hash: bytesToBase64(verifier),
+    iterations: record.iterations,
+  });
+}
+
 export async function unlockWithPassword(password: string): Promise<
   | { ok: true; key: CryptoKey }
   | { ok: false; error: string }
@@ -132,15 +179,21 @@ export async function unlockWithPassword(password: string): Promise<
     return { ok: false, error: "No master password is set." };
   }
   const salt = base64ToBytes(record.salt);
-  const expected = base64ToBytes(record.hash);
   const { key, bits } = await deriveVaultKey(
     password,
     salt,
     record.iterations,
   );
-  if (!timingSafeEqual(bits, expected)) {
+  if (!(await passwordMatchesRecord(bits, record))) {
     return { ok: false, error: "Incorrect master password." };
   }
+
+  // Upgrade v1 → v2 so the AES key is no longer recoverable from storage.
+  if (record.version === MASTER_PASSWORD_RECORD_V1) {
+    const verifier = await verifierFromKeyBits(bits);
+    migrateRecordToV2(record, verifier);
+  }
+
   return { ok: true, key };
 }
 
@@ -153,10 +206,11 @@ export async function createMasterPassword(password: string): Promise<
 
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const { key, bits } = await deriveVaultKey(password, salt, ITERATIONS);
+  const verifier = await verifierFromKeyBits(bits);
   saveMasterPasswordRecord({
-    version: 1,
+    version: MASTER_PASSWORD_RECORD_V2,
     salt: bytesToBase64(salt),
-    hash: bytesToBase64(bits),
+    hash: bytesToBase64(verifier),
     iterations: ITERATIONS,
   });
   return { ok: true, key };

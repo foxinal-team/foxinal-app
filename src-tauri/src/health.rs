@@ -287,6 +287,7 @@ pub fn parse_health_output(raw: &str) -> HostHealthSnapshot {
 
 #[tauri::command]
 pub async fn host_health_snapshot(
+    app: tauri::AppHandle,
     state: State<'_, HealthState>,
     session_id: String,
     address: String,
@@ -310,6 +311,7 @@ pub async fn host_health_snapshot(
         map.remove(&session_id)
     };
 
+    let known_hosts_path = crate::app_known_hosts_path(&app)?;
     let auth = SessionAuth {
         address: address.clone(),
         port,
@@ -318,6 +320,7 @@ pub async fn host_health_snapshot(
         password,
         private_key,
         endpoint: format!("{username}@{address}:{port}"),
+        known_hosts_path,
     };
 
     let (session, raw_output) = tauri::async_runtime::spawn_blocking(move || {
