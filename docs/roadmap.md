@@ -19,8 +19,11 @@
 ├── 🔒 Phase 2: Advanced SSH & Network Tunnels
 ├── 📂 Phase 3: SFTP & Remote File Operations
 ├── 🏷️ Phase 4: Organization, Tagging & Productivity
-└── 🚀 Phase 5: Power Diagnostics & Ecosystem Integration
+├── 🚀 Phase 5: Power Diagnostics & Ecosystem Integration
+└── 🌐 Phase 6: Platforms, Collaboration & AI (later)
 ```
+
+> Gaps vs popular Termius-style clients (sync, identities, tunnels, snippets, mobile, teams) are tracked below so we close the feature delta without copying their cloud-first model — Foxinal stays local-first / user-owned where possible.
 
 ---
 
@@ -40,6 +43,8 @@
 | `[x]` | **Smart Clickable Links & SFTP Editor Jump** | `Cmd/Ctrl + Click` on remote file paths in terminal output to immediately open and edit them in the built-in SFTP editor, plus clickable URLs. | v1.4 |
 | `[ ]` | **Tab Color Tags, Custom Emojis & Renaming** | Right-click any active terminal or SFTP tab to assign custom color tags (e.g., Red for PROD, Green for DEV), emojis, and custom labels. | v1.4 |
 | `[ ]` | **Connect Scripts & Auto-Tmux on Login** | Execute automated startup commands, environment activations, or auto-attach tmux sessions upon connection. | v1.4 |
+| `[ ]` | **Saved Workspaces** | Save / restore named sets of open tabs, splits, and SFTP panes (Termius-style workspaces). | v1.5 |
+| `[ ]` | **Shared Shell History & Terminal Autocomplete** | Persist and reuse command history across sessions with lightweight local autocomplete. | v1.5 |
 | `[ ]` | **Custom Keybindings & Shortcut Manager** | User-configurable keyboard hotkeys for tab navigation, pane splitting, and custom actions. | v1.5 |
 | `[x]` | **Smart Output Highlighting & Triggers** | Auto regex syntax highlighting for errors, IP addresses, URLs, and custom keyword alerts/actions. | v1.5 |
 | `[ ]` | **Quake / Dropdown Global Hotkey Terminal** | Summon a floating quick-terminal scratchpad from anywhere in the OS via global hotkey. | v1.5 |
@@ -52,10 +57,14 @@
 | Status | Feature | Description | Target |
 | :---: | :--- | :--- | :--- |
 | `[x]` | **Password & Private Key Auth** | Supports raw PEM private keys, password auth, and auto-generated temporary key files (`0600`). | v1.0 |
-| `[ ]` | **SSH Port Forwarding / Tunnels Manager** | Visual manager for Local (`-L`), Remote (`-R`), and Dynamic SOCKS5 (`-D`) port forwards with live status. | v1.4 |
+| `[ ]` | **Reusable Identities / Credential Profiles** | First-class identities (username + password or key) reusable across many hosts — not embedded only inside each host card. | v1.4 |
+| `[ ]` | **SSH Port Forwarding / Tunnels Manager** | Visual manager for Local (`-L`), Remote (`-R`), and Dynamic SOCKS5 (`-D`) port forwards with live status; saved tunnels open without a full shell. | v1.4 |
 | `[ ]` | **Jump Host / ProxyJump / Bastion Support** | Connect to private subnet servers through a Bastion / Gateway host (`ProxyJump bastion.example.com`). | v1.4 |
+| `[ ]` | **Agent Forwarding (`-A`)** | Forward local `ssh-agent` through jump hosts so destination auth uses the client agent without copying keys. | v1.4 |
 | `[ ]` | **Import from `~/.ssh/config` & `known_hosts`** | One-click parser to import existing OpenSSH configuration files, host aliases, and identity files. | v1.4 |
 | `[ ]` | **SSH Key Pair Generator & 1-Click `ssh-copy-id`** | Built-in Ed25519/RSA-4096 key generator with automated public key deployment to remote servers. | v1.4 |
+| `[ ]` | **Known Hosts Manager UI** | Browse / trust / remove entries in Foxinal’s `ssh_known_hosts` with fingerprints (richer than accept-new overlay alone). | v1.4 |
+| `[ ]` | **SSH Certificates** | Support OpenSSH certificate identities for hosts that use CA-signed user/host certs. | v1.5 |
 | `[ ]` | **SSH Agent & Hardware Security Keys** | Native integration with system `ssh-agent`, 1Password SSH Agent, and YubiKey (PKCS#11 / FIDO2). | v1.5 |
 | `[ ]` | **Mosh (Mobile Shell) Protocol Support** | Roaming-friendly sessions that gracefully survive Wi-Fi hops, IP roaming, and high-latency mobile networks. | v1.5 |
 | `[ ]` | **Serial (COM/USB) & Telnet Connections** | Direct connections to embedded devices, Raspberry Pis, switches, and serial consoles (`/dev/tty.*`, `COM*`). | v1.5 |
@@ -91,10 +100,13 @@
 | `[x]` | **Command Palette (`Cmd/Ctrl + K`)** | Universal spotlight launcher to jump to any host, switch sessions, run snippets, or toggle settings. | v1.1 |
 | `[ ]` | **Curated Theme Gallery & Live Switcher** | 1-click theme gallery with live instant preview across both the application UI and Xterm terminal palettes (*Catppuccin, Tokyo Night, Dracula, Nord, Gruvbox, One Dark*). | v1.4 |
 | `[ ]` | **Command Snippets & Quick Scripts** | Library of reusable shell scripts with variable placeholder prompts (e.g. `docker logs {{container}}`). | v1.4 |
+| `[ ]` | **Startup Snippets & Snippet Multi-Exec** | Run a snippet automatically on connect; execute one snippet across multiple selected hosts/sessions. | v1.4 |
 | `[ ]` | **Server Notes & Markdown Runbooks Drawer** | Slide-out host drawer for saving cheat-sheets, architecture notes, and troubleshooting runbooks. | v1.4 |
 | `[x]` | **Distro & Cloud Visual Badges** | Auto-detect or select visual icons/badges for Linux distros (Ubuntu, Debian, Alpine, Arch) and cloud providers (AWS, GCP, Proxmox). | v1.5 |
 | `[ ]` | **Environment Color Badges & Production Safeguards** | Tag hosts with `PROD`, `STAGING`, `DEV` badges and optional confirm prompts for destructive commands. | v1.4 |
 | `[ ]` | **Custom Host Environment Variables** | Define custom environment variables preset per host or group. | v1.4 |
+| `[ ]` | **Group-Level Connection Defaults** | Inherit port, identity, jump host, env, and startup snippet from a parent group onto child hosts. | v1.4 |
+| `[ ]` | **Cloud Provider Host Import** | Import / refresh hosts from AWS, DigitalOcean, Azure (and similar) APIs into inventory. | v1.5 |
 
 ---
 
@@ -105,7 +117,8 @@
 | `[x]` | **AES-256-GCM / PBKDF2 Vault** | 600,000 PBKDF2 iterations, hardware Web Crypto API, zero-knowledge local encryption. | v1.0 |
 | `[x]` | **Master Password & Auto-Lock Timer** | Configurable inactivity timeout and window blur auto-lock. | v1.0 |
 | `[x]` | **Safe In-Memory Session Storage** | Decrypted master key remains strictly in memory; never written to disk or logs. | v1.0 |
-| `[ ]` | **Encrypted Remote Backup / Sync (Self-Hosted)** | Zero-knowledge vault sync via user-owned WebDAV, local folder, or S3 bucket without third-party servers. | v1.4 |
+| `[ ]` | **Encrypted Remote Backup / Sync (Self-Hosted)** | Zero-knowledge vault sync via user-owned WebDAV, local folder, or S3 bucket — cross-device host/key/snippet sync without Termius-style vendor cloud. | v1.4 |
+| `[ ]` | **OS Keychain / Recovery Key** | Store vault wrapping keys in the OS keychain; optional recovery key for master-password loss. | v1.5 |
 | `[ ]` | **Biometric Unlock (Touch ID / Windows Hello)** | Quick biometric unlock using OS secure enclave / keychain. | v1.5 |
 
 ---
@@ -117,6 +130,17 @@
 | `[x]` | **Host Health Snapshot** | Lightweight, non-intrusive status widget on connection showing CPU load, RAM usage, disk space, and uptime. | v1.4 |
 | `[ ]` | **Process & Port Inspector** | Quick view of listening ports and running remote processes on connected servers. | v1.4 |
 | `[ ]` | **Docker & Container Explorer / Shell Attach** | Visual remote Docker container manager to inspect statuses, stream container logs, and launch 1-click container shells. | v1.5 |
+
+---
+
+## 7. Platforms, Collaboration & AI
+
+| Status | Feature | Description | Target |
+| :---: | :--- | :--- | :---: |
+| `[ ]` | **AI Command Assist (Optional, Local/BYO Key)** | Natural-language → shell suggestions and optional autocomplete; user-supplied API key or fully disable — no required vendor AI. | v1.5 |
+| `[ ]` | **Live Shared Terminal (Pairing)** | Invite a teammate to view / co-type in a session for troubleshooting (opt-in, ephemeral). | v2.0 |
+| `[ ]` | **Team / Shared Vaults (Self-Hosted)** | Share encrypted host inventories and snippets with a team via user-owned sync backend + membership roles (view / edit). | v2.0 |
+| `[ ]` | **Mobile Apps (iOS / Android)** | Native or shared-webview clients for SSH/SFTP against the same local or synced vault — Termius’s #1 sticky feature. | v2.0 |
 
 ---
 

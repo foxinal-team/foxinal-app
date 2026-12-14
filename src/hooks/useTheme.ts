@@ -59,5 +59,5 @@ export function useTheme() {
     setTheme((current) => nextTheme(current));
   }
 
-  return { theme, cycleTheme, label: themeLabel(theme) };
+  return { theme, setTheme, cycleTheme, label: themeLabel(theme) };
 }

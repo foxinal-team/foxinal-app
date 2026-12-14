@@ -1,4 +1,9 @@
-import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
+import type {
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+  ReactNode,
+} from "react";
 import {
   IconChevronRight,
   IconCopy,
@@ -45,7 +50,7 @@ type InventoryCardShellProps = {
   icon: ReactNode;
   iconBgClass: string;
   actions: ReactNode;
-  onDoubleClick: () => void;
+  onActivate: () => void;
   onBeginDrag: (e: ReactPointerEvent) => void;
 };
 
@@ -63,10 +68,15 @@ function InventoryCardShell({
   icon,
   iconBgClass,
   actions,
-  onDoubleClick,
+  onActivate,
   onBeginDrag,
 }: InventoryCardShellProps) {
   const isGrid = layout === "grid";
+
+  function activateUnlessAction(e: ReactMouseEvent | ReactKeyboardEvent) {
+    if ((e.target as HTMLElement).closest("[data-fox-card-action]")) return;
+    onActivate();
+  }
 
   const body = (
     <div
@@ -83,7 +93,7 @@ function InventoryCardShell({
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[0.68rem] font-bold tracking-wide text-ink-muted uppercase">
+          <span className="text-[0.72rem] font-semibold tracking-wide text-ink-muted">
             {badgeLabel}
           </span>
           {badges}
@@ -98,7 +108,7 @@ function InventoryCardShell({
           size={15}
           stroke={1.75}
           aria-hidden
-          className="shrink-0 text-ink-muted/70 opacity-0 transition-all duration-150 group-hover/card:translate-x-0.5 group-hover/card:opacity-100"
+          className="shrink-0 text-ink-muted/70 opacity-0 transition-all duration-150 group-hover/card:translate-x-0.5 group-hover/card:opacity-100 group-focus-within/card:opacity-100 [@media(hover:none)]:opacity-100"
         />
       ) : null}
     </div>
@@ -127,18 +137,23 @@ function InventoryCardShell({
   return (
     <div
       className={cn(
-        "group/card flex cursor-pointer select-none rounded-md border border-line bg-surface shadow-(--shadow-sm) backdrop-blur-[var(--blur-sm)] transition-[border-color,background-color,box-shadow,transform] duration-150 ease-[var(--ease-fox)] hover:-translate-y-px hover:border-fox/35 hover:bg-surface/90 active:scale-[0.99]",
+        "group/card flex cursor-pointer select-none rounded-md border border-line bg-surface shadow-(--shadow-sm) backdrop-blur-[var(--blur-sm)] transition-[border-color,background-color,box-shadow,transform] duration-150 ease-[var(--ease-fox)] hover:-translate-y-px hover:border-fox/35 hover:bg-surface/90 active:scale-[0.99] focus-visible:border-fox/55 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
         isGrid ? "flex-col items-stretch p-2" : "items-center gap-0.5 p-1",
         isDragging && "opacity-45",
         isDropTarget && "border-fox/50 bg-fox/8 outline outline-dashed outline-fox/40",
       )}
       role="listitem"
+      tabIndex={0}
       data-fox-drop={dropId}
       data-fox-drop-kind={dropKind}
       title={title}
-      onDoubleClick={(e) => {
-        if ((e.target as HTMLElement).closest("[data-fox-card-action]")) return;
-        onDoubleClick();
+      aria-label={title}
+      onDoubleClick={activateUnlessAction}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          activateUnlessAction(e);
+        }
       }}
     >
       {isGrid ? (
@@ -149,7 +164,7 @@ function InventoryCardShell({
             onDoubleClick={(e) => e.stopPropagation()}
           >
             {dragHandle}
-            <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 group-focus-within/card:opacity-100 focus-within:opacity-100">
+            <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 group-focus-within/card:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100">
               {actions}
             </div>
           </div>
@@ -160,7 +175,7 @@ function InventoryCardShell({
           {dragHandle}
           {body}
           <div
-            className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 group-focus-within/card:opacity-100 focus-within:opacity-100"
+            className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover/card:opacity-100 group-focus-within/card:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100"
             data-fox-card-action=""
             onDoubleClick={(e) => e.stopPropagation()}
           >
@@ -209,13 +224,13 @@ export function GroupCard({
             isDropTarget={isDropTarget}
             dropId={group.id}
             dropKind="group"
-            title="Double-click to open group"
+            title={`Double-click to open ${group.name}`}
             itemName={group.name}
             badgeLabel="Group"
             subtitle={location}
             icon={<IconFolder {...typeIcon} />}
             iconBgClass="bg-leaf/12 text-[var(--leaf)]"
-            onDoubleClick={() => onOpen(group.id)}
+            onActivate={() => onOpen(group.id)}
             onBeginDrag={(e) => onBeginDrag(e, group.id)}
             actions={
               <>
@@ -323,7 +338,7 @@ export function HostCard({
           <InventoryCardShell
             layout={layout}
             isDragging={isDragging}
-            title="Double-click to connect"
+            title={`Double-click to connect to ${host.name}`}
             itemName={host.name}
             badgeLabel="Host"
             badges={
@@ -335,7 +350,7 @@ export function HostCard({
             subtitle={meta}
             icon={<HostOsIcon host={host} {...typeIcon} />}
             iconBgClass="bg-fox/12 text-fox"
-            onDoubleClick={() => onConnect(host)}
+            onActivate={() => onConnect(host)}
             onBeginDrag={(e) => onBeginDrag(e, host.id)}
             actions={
               <>

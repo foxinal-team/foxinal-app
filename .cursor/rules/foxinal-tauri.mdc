@@ -72,7 +72,7 @@ src/
 - Dashboard: **search** current folder **and nested** groups/hosts (shows relative path); ⌘F / Ctrl+F focuses search (Esc clears/blurs); **list/grid** + **A–Z / Z–A** (`foxinal-inventory-layout`, `foxinal-inventory-sort`)
 - **Import / Export** JSON (`foxinal-inventory` v1): Import opens `ImportDialog` — Tauri `onDragDropEvent` + native `dialog` open filtered to `.json`; Export writes to Downloads via `write_export_file` and toast links to reveal in Finder / Files / Explorer (`revealItemInDir`); at root = whole inventory; inside a group = that group’s subtree / import into that group
 - Plugins: `tauri-plugin-opener`, `tauri-plugin-dialog` (capabilities: `opener:default`, `dialog:default`)
-- **Inventory** — double-click anywhere on a card to open a group / connect to a host (grip + action buttons excluded); grip-drag to move
+- **Inventory** — double-click or Enter/Space on a card to open a group / connect to a host (grip + action buttons excluded); grip-drag to move
 - **Drag-and-drop**: pointer-based (not HTML5 — unreliable in Tauri WebKit); grip `onPointerDown` → window `pointermove`/`pointerup` + `elementsFromPoint` on `[data-fox-drop]`; drop opens destination; blocked for self/descendant / name clash / already there
 - **SFTP** — dual panes; ⌘/Ctrl multi-select + grip-drag copy; right-click context menu (open/rename/delete + new file/folder); toolbar new file (`IconFilePlus`) / new folder / rename / delete; empty-space right-click creates file/folder; concurrent transfers with separate progress/cancel; browse works while transferring; optimistic delete & soft refresh
 - SFTP create empty file: `fs_create_file` / `sftp_create_file` (local `create_new`, remote shell noclobber + SFTP `create` fallback)
@@ -88,7 +88,7 @@ src/
 
 ## UI theme
 
-Clean liquid-glass system via Tailwind v4 tokens in `src/index.css` (Space Grotesk **bundled locally** via `@fontsource/space-grotesk` — no Google Fonts / offline-safe). UI is utilities + shadcn (no separate feature BEM stylesheet). Unlock uses brand header + card; dashboard uses segmented nav + session badge. Terminal font/size/theme/scrollback via Settings (`foxinal-terminal-prefs`; system mono stacks only). Themes: Match app / Dark / Light / Fox + Dracula, Nord, Tokyo Night, Catppuccin, Gruvbox, Solarized Dark/Light, One Dark, Monokai, Rosé Pine. Scrollback default `40000`; `0` = max buffer (`1_000_000`).
+Clean liquid-glass system via Tailwind v4 tokens in `src/index.css` (system UI for chrome via `--font-ui`; Space Grotesk **bundled locally** via `@fontsource/space-grotesk` for brand/unlock — no Google Fonts / offline-safe). Tokens include `surface-hover` / `surface-elevated` / `fox-bright` / `leaf` / `bg`. UI is utilities + shadcn (no separate feature BEM stylesheet). Unlock uses brand header + card; dashboard uses segmented nav + overlay titlebar drag region (`titleBarStyle: Overlay` on macOS). Terminal font/size/theme/scrollback via Settings (`foxinal-terminal-prefs`; system mono stacks only). App chrome theme: Light / Dark / System (`useTheme`, default system). Terminal themes: Match app / Dark / Light / Fox + Dracula, Nord, Tokyo Night, Catppuccin, Gruvbox, Solarized Dark/Light, One Dark, Monokai, Rosé Pine. Scrollback default `40000`; `0` = max buffer (`1_000_000`). Shortcuts: ⌘/Ctrl+K palette, +, settings, T new local tab, L lock (when enabled), F inventory search.
 
 ## Brand / icons
 
@@ -122,6 +122,6 @@ pnpm dev            # frontend only — terminal/SSH fail without Tauri
 - Prefer Tauri 2 docs; update `capabilities/default.json` when adding plugins
 - UI: add shadcn pieces with `pnpm dlx shadcn@latest add <name>`; keep Tabler icons (`iconLibrary: tabler` in `components.json`)
 - Prefer `@/` imports for `components`, `hooks`, `lib`, and feature modules
-- A11y: label icon-only controls; use `inert` on parked session/SFTP panes; inventory opens on click/Enter; SFTP folders open on Enter; toggles use `aria-pressed`
+- A11y: label icon-only controls; use `inert` on parked session/SFTP panes; inventory opens on double-click/Enter; SFTP folders open on Enter; toggles use `aria-pressed`
 - Never commit `src-tauri/target/`, `node_modules/`, `dist/`, `.env` / `.env.*` (keep `.env.example`), `.pnpm-store/`
-- Next: recovery key, OS keychain, richer host-key UX (fingerprint prompt), jump hosts, server sync
+- Next (see `docs/roadmap.md`): identities, port forwarding, jump/agent-forward, snippets, broadcast, known-hosts UI, self-hosted sync; later workspaces / mobile / team vaults

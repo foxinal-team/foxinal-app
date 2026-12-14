@@ -107,9 +107,9 @@ export function InventoryView({
   onBeginDrag,
 }: InventoryViewProps) {
   return (
-    <section className="mt-5 flex min-h-0 flex-1 flex-col gap-4 motion-safe:animate-panel-rise">
-      <div className="flex items-center justify-between gap-2 sm:gap-4">
-        <div className="min-w-0 flex-1">
+    <section className="mt-4 flex min-h-0 flex-1 flex-col gap-4 motion-safe:animate-panel-rise">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 sm:gap-x-4">
+        <div className="min-w-0 flex-1 basis-[min(100%,12rem)]">
           <h1 className="m-0 flex min-w-0 items-center gap-2 font-(family-name:--font-brand) text-[clamp(1.25rem,3.5vw,1.9rem)] leading-tight font-bold tracking-[-0.035em] text-ink">
             {currentGroup ? (
               <>
@@ -135,14 +135,14 @@ export function InventoryView({
           </h1>
         </div>
 
-        <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2">
           <Popover>
             <PopoverTrigger asChild>
               <Button
                 type="button"
                 variant="outline"
                 size="icon"
-                className="size-[var(--control-h)] bg-surface/70 backdrop-blur-[var(--blur-sm)] md:hidden"
+                className="size-[var(--control-h)] bg-surface/70 backdrop-blur-[var(--blur-sm)] lg:hidden"
                 aria-label="More connection actions"
                 title="More actions"
               >
@@ -178,7 +178,7 @@ export function InventoryView({
           </Popover>
 
           <div
-            className="hidden items-center gap-1.5 md:inline-flex"
+            className="hidden items-center gap-1.5 lg:inline-flex"
             role="group"
             aria-label="Transfer"
           >
@@ -219,7 +219,7 @@ export function InventoryView({
             <Button
               type="button"
               variant="outline"
-              className="hidden h-[var(--control-h)] bg-surface backdrop-blur-[var(--blur-sm)] md:inline-flex"
+              className="hidden h-[var(--control-h)] bg-surface backdrop-blur-[var(--blur-sm)] lg:inline-flex"
               onClick={onCreateGroup}
             >
               <IconFolderPlus {...iconProps} aria-hidden />
@@ -297,7 +297,7 @@ export function InventoryView({
 
       <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <label
-          className="flex h-10 min-w-[8rem] flex-1 items-center gap-2 rounded-sm border border-line bg-[var(--field-bg)] px-2.5 focus-within:border-fox/45 focus-within:ring-[3px] focus-within:ring-[var(--ring)]"
+          className="flex h-[var(--control-h)] min-w-[8rem] flex-1 items-center gap-2 rounded-sm border border-line bg-[var(--field-bg)] px-2.5 focus-within:border-fox/45 focus-within:ring-[3px] focus-within:ring-[var(--ring)]"
           htmlFor="inventory-search"
         >
           <IconSearch
@@ -348,7 +348,7 @@ export function InventoryView({
         </label>
 
         <div
-          className="inline-flex items-center gap-0.5 rounded-sm border border-line bg-surface p-0.5"
+          className="inline-flex h-[var(--control-h)] items-center gap-0.5 rounded-sm border border-line bg-surface p-0.5"
           role="group"
           aria-label="Sort and layout"
         >
@@ -356,7 +356,7 @@ export function InventoryView({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 gap-1 px-2.5"
+            className="h-full gap-1 px-2.5"
             onClick={onToggleSort}
             title={
               sortDir === "asc"
@@ -377,7 +377,10 @@ export function InventoryView({
             type="button"
             variant="ghost"
             size="icon-sm"
-            className={layout === "list" ? "size-8 bg-fox/12 text-fox" : "size-8"}
+            className={cn(
+              "size-[calc(var(--control-h)-0.25rem)]",
+              layout === "list" && "bg-fox/12 text-fox",
+            )}
             aria-pressed={layout === "list"}
             title="List view"
             aria-label="List view"
@@ -389,7 +392,10 @@ export function InventoryView({
             type="button"
             variant="ghost"
             size="icon-sm"
-            className={layout === "grid" ? "size-8 bg-fox/12 text-fox" : "size-8"}
+            className={cn(
+              "size-[calc(var(--control-h)-0.25rem)]",
+              layout === "grid" && "bg-fox/12 text-fox",
+            )}
             aria-pressed={layout === "grid"}
             title="Grid view"
             aria-label="Grid view"
@@ -419,7 +425,7 @@ export function InventoryView({
               className="grid size-12 place-items-center rounded-full bg-fox/10 text-fox"
               aria-hidden
             >
-              <IconFolders size={24} stroke={1.5} />
+              <IconFolders size={24} stroke={1.75} />
             </span>
             <p className="m-0 text-base font-bold text-ink">No connections yet</p>
             <p className="m-0 text-xs text-ink-muted">
@@ -451,7 +457,7 @@ export function InventoryView({
               className="grid size-12 place-items-center rounded-full bg-fox/10 text-fox"
               aria-hidden
             >
-              <IconSearch size={24} stroke={1.5} />
+              <IconSearch size={24} stroke={1.75} />
             </span>
             <p className="m-0 text-base font-bold text-ink">No matches</p>
             <p className="m-0 text-xs text-ink-muted">

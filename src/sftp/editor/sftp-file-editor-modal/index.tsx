@@ -342,7 +342,7 @@ export function SftpFileEditorModal({
   return (
     <>
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 sm:p-8 lg:p-10"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay)] backdrop-blur-[10px] p-4 sm:p-8 lg:p-10"
         role="dialog"
         aria-modal="true"
         aria-labelledby="sftp-editor-title"

@@ -60,7 +60,7 @@ export function FoxinalApp() {
   const [securityPrefs, setSecurityPrefs] = useState<SecurityPrefs>(() =>
     loadSecurityPrefs(),
   );
-  const { theme, cycleTheme, label: themeLabel } = useTheme();
+  const { theme, setTheme, cycleTheme, label: themeLabel } = useTheme();
 
   function handleLock() {
     void lockDetachedSessions();
@@ -131,6 +131,7 @@ export function FoxinalApp() {
         theme={theme}
         themeLabel={themeLabel}
         onCycleTheme={cycleTheme}
+        onSelectTheme={setTheme}
       />
     );
   }
@@ -142,7 +143,7 @@ export function FoxinalApp() {
       <ThemeToggle
         theme={theme}
         label={themeLabel}
-        onCycle={cycleTheme}
+        onSelectTheme={setTheme}
         className="fixed top-[clamp(1rem,3vw,1.5rem)] right-[clamp(1rem,3vw,1.5rem)] z-2"
       />
 
@@ -190,10 +191,14 @@ export function FoxinalApp() {
                   autoComplete="current-password"
                   autoFocus
                   value={password}
-                  onChange={(e) => setPassword(e.currentTarget.value)}
+                  onChange={(e) => {
+                    setPassword(e.currentTarget.value);
+                    if (error) setError("");
+                  }}
                   placeholder="••••••••"
                   disabled={busy}
                   aria-invalid={error ? true : undefined}
+                  aria-describedby={error ? "master-password-error" : undefined}
                   className="h-auto flex-1 border-0 bg-transparent px-0 py-[0.7rem] font-medium shadow-none focus-visible:border-0 focus-visible:ring-0"
                 />
                 <SecretToggle
@@ -202,6 +207,15 @@ export function FoxinalApp() {
                   onToggle={() => setPasswordVisible((v) => !v)}
                 />
               </span>
+              {error ? (
+                <p
+                  id="master-password-error"
+                  role="alert"
+                  className="m-0 text-[0.78rem] font-medium text-destructive"
+                >
+                  {error}
+                </p>
+              ) : null}
             </div>
 
             <Button

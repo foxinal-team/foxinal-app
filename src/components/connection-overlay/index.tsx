@@ -132,7 +132,11 @@ export function ConnectionOverlay({
 
           {connecting ? (
             <>
-              <Progress indeterminate aria-hidden className="mt-3.5 h-1" />
+              <Progress
+                indeterminate
+                className="mt-3.5 h-1"
+                aria-label={title}
+              />
               {onDismiss ? (
                 <div className="mt-4 flex justify-center">
                   <Button

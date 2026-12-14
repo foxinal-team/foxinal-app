@@ -475,7 +475,7 @@ export function SessionTabsBar({
                               type="button"
                               variant="ghost"
                               size="icon-xs"
-                              className="size-6 rounded-[0.3rem] text-fox hover:text-fox-bright"
+                              className="relative size-7 rounded-[0.3rem] text-fox hover:text-fox-bright after:absolute after:inset-[-0.2rem] after:content-['']"
                               aria-label={`Re-attach ${tab.title}`}
                               title="Re-attach tab to main window"
                               onClick={(e) => {
@@ -483,14 +483,14 @@ export function SessionTabsBar({
                                 onReattachTab(tab.id);
                               }}
                             >
-                              <IconArrowBackUp size={13} stroke={2} aria-hidden />
+                              <IconArrowBackUp size={13} stroke={1.75} aria-hidden />
                             </Button>
                           ) : (
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon-xs"
-                              className="size-6 rounded-[0.3rem] text-ink-muted hover:text-ink"
+                              className="relative size-7 rounded-[0.3rem] text-ink-muted hover:text-ink after:absolute after:inset-[-0.2rem] after:content-['']"
                               aria-label={`Detach ${tab.title}`}
                               title="Detach tab to new independent window"
                               onClick={(e) => {
@@ -498,7 +498,7 @@ export function SessionTabsBar({
                                 onDetachTab(tab);
                               }}
                             >
-                              <IconArrowUpRight size={13} stroke={2} aria-hidden />
+                              <IconArrowUpRight size={13} stroke={1.75} aria-hidden />
                             </Button>
                           )}
 
@@ -506,7 +506,7 @@ export function SessionTabsBar({
                             type="button"
                             variant="ghost"
                             size="icon-xs"
-                            className="relative size-6 rounded-[0.3rem] text-ink-muted hover:text-destructive after:absolute after:inset-[-0.35rem] after:content-['']"
+                            className="relative size-7 rounded-[0.3rem] text-ink-muted hover:text-destructive after:absolute after:inset-[-0.25rem] after:content-['']"
                             aria-label={`Close ${tab.title}`}
                             title="Close tab"
                             onClick={(e) => {
@@ -514,7 +514,7 @@ export function SessionTabsBar({
                               onCloseTab(tab.id);
                             }}
                           >
-                            <IconX size={12} stroke={2} aria-hidden />
+                            <IconX size={12} stroke={1.75} aria-hidden />
                           </Button>
                         </div>
                       </div>
@@ -585,7 +585,7 @@ export function SessionTabsBar({
                   aria-label="New session tab"
                   title="New local or SSH tab"
                 >
-                  <IconPlus size={15} stroke={2} aria-hidden />
+                  <IconPlus size={15} stroke={1.75} aria-hidden />
                 </Button>
               </PopoverTrigger>
               <PopoverContent align="start" className="w-64 p-2 text-[0.76rem]">
@@ -683,7 +683,7 @@ export function SessionTabsBar({
               title="New local terminal"
               onClick={onOpenLocalTerminal}
             >
-              <IconPlus size={15} stroke={2} aria-hidden />
+              <IconPlus size={15} stroke={1.75} aria-hidden />
             </Button>
           )
         ) : null}
@@ -700,7 +700,7 @@ export function SessionTabsBar({
                 title="Show all open tabs"
               >
                 <span>{tabs.length}</span>
-                <IconChevronDown size={13} stroke={2} aria-hidden />
+                <IconChevronDown size={13} stroke={1.75} aria-hidden />
               </Button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-72 p-2 text-[0.76rem]">
@@ -760,11 +760,11 @@ export function SessionTabsBar({
                         type="button"
                         variant="ghost"
                         size="icon-xs"
-                        className="size-6 shrink-0 text-ink-muted hover:text-destructive"
+                        className="relative size-7 shrink-0 text-ink-muted hover:text-destructive after:absolute after:inset-[-0.2rem] after:content-['']"
                         aria-label={`Close ${rowTitle} from list`}
                         onClick={() => onCloseTab(tab.id)}
                       >
-                        <IconX size={12} stroke={2} aria-hidden />
+                        <IconX size={12} stroke={1.75} aria-hidden />
                       </Button>
                     </div>
                   );

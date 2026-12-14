@@ -932,9 +932,9 @@ export function TerminalView({
               onClick={onNavigatePrevPane}
               title="Previous split pane"
               aria-label="Previous split pane"
-              className="size-5 rounded text-ink-muted hover:bg-surface-hover hover:text-ink cursor-pointer"
+              className="relative size-7 rounded text-ink-muted hover:bg-surface-hover hover:text-ink cursor-pointer after:absolute after:inset-[-0.15rem] after:content-['']"
             >
-              <IconChevronLeft size={13} stroke={2} />
+              <IconChevronLeft size={13} stroke={1.75} />
             </Button>
 
             <span className="font-mono text-[11px] text-ink font-semibold px-1.5 select-none">
@@ -948,9 +948,9 @@ export function TerminalView({
               onClick={onNavigateNextPane}
               title="Next split pane"
               aria-label="Next split pane"
-              className="size-5 rounded text-ink-muted hover:bg-surface-hover hover:text-ink cursor-pointer"
+              className="relative size-7 rounded text-ink-muted hover:bg-surface-hover hover:text-ink cursor-pointer after:absolute after:inset-[-0.15rem] after:content-['']"
             >
-              <IconChevronRight size={13} stroke={2} />
+              <IconChevronRight size={13} stroke={1.75} />
             </Button>
           </div>
         ) : null}

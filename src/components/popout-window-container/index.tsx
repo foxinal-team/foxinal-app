@@ -44,7 +44,7 @@ export type PopoutWindowContainerProps = {
 export function PopoutWindowContainer({
   tabId,
 }: PopoutWindowContainerProps) {
-  const { theme, cycleTheme, label: themeLabel } = useTheme();
+  const { theme, setTheme, label: themeLabel } = useTheme();
   const [terminalPrefs] = useState<TerminalPrefs>(() => loadTerminalPrefs());
   const [tab, setTab] = useState<SessionTab | null>(null);
   const [ready, setReady] = useState(false);
@@ -276,7 +276,7 @@ export function PopoutWindowContainer({
           <ThemeToggle
             theme={theme}
             label={themeLabel}
-            onCycle={cycleTheme}
+            onSelectTheme={setTheme}
             className="size-7"
           />
 

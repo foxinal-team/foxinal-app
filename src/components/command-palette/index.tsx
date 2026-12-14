@@ -5,7 +5,7 @@ import {
   IconFolderPlus,
   IconFolderShare,
   IconFolders,
-  IconLogout,
+  IconLock,
   IconMoon,
   IconPlugConnected,
   IconSearch,
@@ -21,6 +21,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { HostItem, InventoryItem } from "@/inventory/types";
 import { hostSummary } from "@/inventory/types";
 import type { SessionTab } from "@/lib/sessions";
+import { isApplePlatform } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 
 type PaletteCategory = "Sessions" | "Hosts" | "SFTP" | "Navigation" | "Actions" | "Appearance";
@@ -245,9 +246,9 @@ export function CommandPalette({
         category: "Actions",
         title: "Lock Foxinal",
         subtitle: "Encrypt vault and require master password",
-        icon: <IconLogout {...itemIconProps} className="text-destructive" />,
-        shortcut: "⌘L",
-        keywords: ["lock", "encrypt", "logout", "secure", "vault"],
+        icon: <IconLock {...itemIconProps} className="text-destructive" />,
+        shortcut: isApplePlatform() ? "⌘L" : "Ctrl+L",
+        keywords: ["lock", "encrypt", "secure", "vault"],
         onSelect: onLock,
       });
     }
@@ -309,6 +310,7 @@ export function CommandPalette({
     const categories: PaletteCategory[] = [
       "Sessions",
       "Hosts",
+      "SFTP",
       "Navigation",
       "Actions",
       "Appearance",
@@ -323,10 +325,27 @@ export function CommandPalette({
     return groups;
   }, [filteredItems]);
 
+  /** Flat list in the same order as the rendered groups (keyboard selection source of truth). */
+  const visibleItems = useMemo(
+    () => groupedItems.flatMap((group) => group.items),
+    [groupedItems],
+  );
+
   // Reset selection index when query changes or dialog opens
   useEffect(() => {
     setSelectedIndex(0);
   }, [query, open]);
+
+  // Keep selection in range when the filtered/grouped list shrinks
+  useEffect(() => {
+    if (visibleItems.length === 0) {
+      setSelectedIndex(0);
+      return;
+    }
+    setSelectedIndex((prev) =>
+      prev >= visibleItems.length ? visibleItems.length - 1 : prev,
+    );
+  }, [visibleItems.length]);
 
   // Focus search input on open
   useEffect(() => {
@@ -360,19 +379,19 @@ export function CommandPalette({
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
-    if (filteredItems.length === 0) return;
+    if (visibleItems.length === 0) return;
 
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setSelectedIndex((prev) => (prev + 1) % filteredItems.length);
+      setSelectedIndex((prev) => (prev + 1) % visibleItems.length);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setSelectedIndex(
-        (prev) => (prev - 1 + filteredItems.length) % filteredItems.length,
+        (prev) => (prev - 1 + visibleItems.length) % visibleItems.length,
       );
     } else if (e.key === "Enter") {
       e.preventDefault();
-      const item = filteredItems[selectedIndex];
+      const item = visibleItems[selectedIndex];
       if (item) executeItem(item);
     }
   }
@@ -382,7 +401,7 @@ export function CommandPalette({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="top-[18%] max-w-[min(100%-2rem,36rem)] -translate-y-0 gap-0 overflow-hidden rounded-[var(--radius-xl)] border border-[var(--line-strong)] bg-[var(--surface-solid)] p-0 shadow-[var(--panel-shadow)] backdrop-blur-[var(--blur-md)]"
+        className="top-[min(18%,6rem)] max-w-[min(100%-2rem,36rem)] -translate-y-0 gap-0 overflow-hidden rounded-[var(--radius-xl)] border border-[var(--line-strong)] bg-[var(--surface-solid)] p-0 shadow-[var(--panel-shadow)] backdrop-blur-[var(--blur-md)]"
         aria-label="Command Palette"
       >
         <DialogTitle className="sr-only">Command Palette</DialogTitle>
@@ -397,6 +416,7 @@ export function CommandPalette({
           />
           <input
             ref={inputRef}
+            id="foxinal-command-palette-input"
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -405,15 +425,24 @@ export function CommandPalette({
             className="h-7 min-w-0 flex-1 border-0 bg-transparent p-0 text-base font-medium text-ink placeholder:text-[var(--placeholder)] focus:outline-none md:text-sm"
             autoComplete="off"
             spellCheck={false}
+            role="combobox"
+            aria-expanded={open}
+            aria-controls="foxinal-command-palette-list"
+            aria-activedescendant={
+              visibleItems[selectedIndex]
+                ? `foxinal-palette-option-${visibleItems[selectedIndex].id}`
+                : undefined
+            }
+            aria-autocomplete="list"
           />
           {query ? (
             <button
               type="button"
               onClick={() => setQuery("")}
-              className="grid size-6 place-items-center rounded-full text-ink-muted transition-colors hover:bg-foreground/10 hover:text-ink"
+              className="grid size-7 place-items-center rounded-full text-ink-muted transition-colors hover:bg-foreground/10 hover:text-ink"
               aria-label="Clear query"
             >
-              <IconX size={14} stroke={2} />
+              <IconX size={14} stroke={1.75} />
             </button>
           ) : (
             <kbd className="hidden shrink-0 items-center gap-0.5 rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[0.65rem] font-semibold text-ink-muted sm:inline-flex">
@@ -425,11 +454,12 @@ export function CommandPalette({
         {/* Results List */}
         <div
           ref={listRef}
+          id="foxinal-command-palette-list"
           className="relative max-h-[min(65vh,24rem)] overflow-y-auto p-2 [scrollbar-width:thin]"
           role="listbox"
           aria-label="Commands"
         >
-          {filteredItems.length === 0 ? (
+          {visibleItems.length === 0 ? (
             <div className="py-10 text-center">
               <span className="grid size-10 place-items-center rounded-full bg-fox/10 text-fox mx-auto mb-2" aria-hidden>
                 <IconSearch size={20} stroke={1.75} />
@@ -442,7 +472,7 @@ export function CommandPalette({
           ) : (
             groupedItems.map((group) => (
               <div key={group.category} className="mb-2 last:mb-0">
-                <div className="px-2.5 py-1 text-[0.68rem] font-bold tracking-wider text-ink-muted uppercase">
+                <div className="px-2.5 py-1 text-[0.72rem] font-semibold tracking-wide text-ink-muted">
                   {group.category}
                 </div>
                 <div className="flex flex-col gap-0.5">
@@ -452,6 +482,7 @@ export function CommandPalette({
                     return (
                       <button
                         key={item.id}
+                        id={`foxinal-palette-option-${item.id}`}
                         type="button"
                         data-palette-index={currentIndex}
                         role="option"

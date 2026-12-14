@@ -6,8 +6,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-brand);
+  /* Chrome uses system UI; brand face reserved for wordmark / unlock hero */
+  --font-sans: var(--font-ui);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -41,11 +42,16 @@
   --color-background: var(--background);
   --color-fox: var(--fox);
   --color-fox-deep: var(--fox-deep);
+  --color-fox-bright: var(--fox-bright);
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
   --color-mist: var(--mist);
+  --color-bg: var(--background);
+  --color-leaf: var(--leaf);
   --color-surface: var(--surface);
   --color-surface-solid: var(--surface-solid);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-hover: var(--surface-hover);
   --color-line: var(--line);
   --color-error: var(--error);
   --color-success: var(--success);
@@ -135,11 +141,14 @@
   --ink: oklch(0.18 0.01 60);
   --ink-muted: oklch(0.48 0.015 60);
   --mist: oklch(0.985 0.005 75);
+  /* Full-bleed sticky header — same hue as mist, light frost over Atmosphere */
+  --header-bg: oklch(0.985 0.005 75 / 0.4);
   --surface: oklch(1 0 0 / 0.72);
   --surface-solid: oklch(0.995 0.003 75);
   --leaf: oklch(0.52 0.08 155);
   --fox: #ea580c;
   --fox-deep: #c2410c;
+  --fox-bright: #f97316;
   --line: oklch(0.25 0.01 60 / 0.1);
   --line-strong: oklch(0.25 0.01 60 / 0.16);
   --field-bg: oklch(1 0 0 / 0.55);
@@ -156,7 +165,11 @@
   --panel-shadow:
     0 1px 0 oklch(1 0 0 / 0.55) inset,
     0 8px 32px oklch(0.25 0.02 60 / 0.08);
+  --shadow-xs: 0 1px 1px oklch(0.25 0.02 60 / 0.04);
   --shadow-sm: 0 1px 2px oklch(0.25 0.02 60 / 0.05);
+  --shadow-md: 0 4px 16px oklch(0.25 0.02 60 / 0.1);
+  --surface-elevated: oklch(1 0 0 / 0.88);
+  --surface-hover: oklch(1 0 0 / 0.55);
   --toast-bg: color-mix(in srgb, var(--surface-solid) 88%, transparent);
   --toast-border: var(--line-strong);
   --toast-shadow:
@@ -168,7 +181,10 @@
   --blur-md: 22px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --font-brand: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-body: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-ui:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", ui-sans-serif,
+    system-ui, sans-serif;
+  --font-body: var(--font-ui);
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -220,11 +236,13 @@
   --ink: oklch(0.96 0.005 75);
   --ink-muted: oklch(0.7 0.015 75);
   --mist: oklch(0.14 0.015 280);
+  --header-bg: oklch(0.14 0.015 280 / 0.45);
   --surface: oklch(1 0 0 / 0.06);
   --surface-solid: oklch(0.18 0.02 280);
   --leaf: oklch(0.72 0.08 155);
   --fox: #ea580c;
   --fox-deep: #f97316;
+  --fox-bright: #fb923c;
   --line: oklch(1 0 0 / 0.1);
   --line-strong: oklch(1 0 0 / 0.16);
   --field-bg: oklch(1 0 0 / 0.05);
@@ -241,7 +259,11 @@
   --panel-shadow:
     0 1px 0 oklch(1 0 0 / 0.06) inset,
     0 12px 40px oklch(0 0 0 / 0.35);
+  --shadow-xs: 0 1px 1px oklch(0 0 0 / 0.2);
   --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.25);
+  --shadow-md: 0 8px 24px oklch(0 0 0 / 0.4);
+  --surface-elevated: oklch(1 0 0 / 0.1);
+  --surface-hover: oklch(1 0 0 / 0.08);
   --toast-bg: color-mix(in srgb, var(--surface-solid) 92%, transparent);
   --toast-border: var(--line-strong);
   --toast-shadow:
@@ -284,11 +306,13 @@
     --ink: oklch(0.96 0.005 75);
     --ink-muted: oklch(0.7 0.015 75);
     --mist: oklch(0.14 0.015 280);
+    --header-bg: oklch(0.14 0.015 280 / 0.45);
     --surface: oklch(1 0 0 / 0.06);
     --surface-solid: oklch(0.18 0.02 280);
     --leaf: oklch(0.72 0.08 155);
     --fox: #ea580c;
     --fox-deep: #f97316;
+    --fox-bright: #fb923c;
     --line: oklch(1 0 0 / 0.1);
     --line-strong: oklch(1 0 0 / 0.16);
     --field-bg: oklch(1 0 0 / 0.05);
@@ -305,7 +329,11 @@
     --panel-shadow:
       0 1px 0 oklch(1 0 0 / 0.06) inset,
       0 12px 40px oklch(0 0 0 / 0.35);
+    --shadow-xs: 0 1px 1px oklch(0 0 0 / 0.2);
     --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.25);
+    --shadow-md: 0 8px 24px oklch(0 0 0 / 0.4);
+    --surface-elevated: oklch(1 0 0 / 0.1);
+    --surface-hover: oklch(1 0 0 / 0.08);
     --toast-bg: color-mix(in srgb, var(--surface-solid) 92%, transparent);
     --toast-border: var(--line-strong);
     --toast-shadow:
@@ -555,7 +583,7 @@
   border-radius: 9999px !important;
   background: color-mix(in srgb, var(--ink) 8%, transparent) !important;
   color: var(--ink-muted) !important;
-  opacity: 0;
+  opacity: 0.85;
   transition: background 150ms ease, color 150ms ease, opacity 150ms ease;
 }
 

@@ -43,7 +43,6 @@ function SecretToggle({
         e.stopPropagation();
         onToggle();
       }}
-      tabIndex={-1}
     >
       {visible ? (
         <IconEyeOff size={18} stroke={1.75} aria-hidden />

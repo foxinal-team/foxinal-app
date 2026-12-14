@@ -420,19 +420,39 @@ export function SettingsDialog({
             aria-label="Settings sections"
             className="relative z-10 !mt-4 !mb-[0.95rem] !flex !h-auto min-h-0 w-full shrink-0 flex-wrap items-stretch justify-stretch gap-1 overflow-visible rounded-[var(--radius-md)] border border-line bg-[var(--field-bg)] !p-[0.2rem] group-data-horizontal/tabs:!h-auto"
           >
-            <TabsTrigger value="terminal" className={SETTINGS_TAB_TRIGGER_CLASS}>
+            <TabsTrigger
+              value="terminal"
+              className={SETTINGS_TAB_TRIGGER_CLASS}
+              title="Terminal"
+              aria-label="Terminal"
+            >
               <IconTerminal2 size={16} stroke={1.75} aria-hidden />
               <span>Terminal</span>
             </TabsTrigger>
-            <TabsTrigger value="account" className={SETTINGS_TAB_TRIGGER_CLASS}>
+            <TabsTrigger
+              value="account"
+              className={SETTINGS_TAB_TRIGGER_CLASS}
+              title="Account"
+              aria-label="Account"
+            >
               <IconUser size={16} stroke={1.75} aria-hidden />
               <span>Account</span>
             </TabsTrigger>
-            <TabsTrigger value="security" className={SETTINGS_TAB_TRIGGER_CLASS}>
+            <TabsTrigger
+              value="security"
+              className={SETTINGS_TAB_TRIGGER_CLASS}
+              title="Security"
+              aria-label="Security"
+            >
               <IconShieldLock size={16} stroke={1.75} aria-hidden />
               <span>Security</span>
             </TabsTrigger>
-            <TabsTrigger value="about" className={SETTINGS_TAB_TRIGGER_CLASS}>
+            <TabsTrigger
+              value="about"
+              className={SETTINGS_TAB_TRIGGER_CLASS}
+              title="About"
+              aria-label="About"
+            >
               <IconInfoCircle size={16} stroke={1.75} aria-hidden />
               <span>About</span>
             </TabsTrigger>

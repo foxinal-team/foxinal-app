@@ -11,6 +11,7 @@ import { useInventoryDrag } from "@/components/dashboard/use-inventory-drag";
 import { useSessionTabs } from "@/components/dashboard/use-session-tabs";
 import { UpdateAvailableDialog } from "@/components/update-available-dialog";
 import { useLockGuards } from "@/hooks/useLockGuards";
+import type { Theme } from "@/hooks/useTheme";
 import { ConfirmDeleteDialog } from "@/inventory/confirm-delete-dialog";
 import { HostDialog } from "@/inventory/host-dialog";
 import { ImportDialog } from "@/inventory/import-dialog";
@@ -78,6 +79,7 @@ type DashboardProps = {
   theme: string;
   themeLabel: string;
   onCycleTheme: () => void;
+  onSelectTheme?: (theme: Theme) => void;
 };
 
 function unwrapSave(
@@ -101,6 +103,7 @@ export function Dashboard({
   theme,
   themeLabel,
   onCycleTheme,
+  onSelectTheme,
 }: DashboardProps) {
   const [view, setView] = useState<DashboardView>("dashboard");
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
@@ -209,24 +212,36 @@ export function Dashboard({
     goToRoot,
   });
 
-  // Global keyboard shortcuts (Cmd+K for Command Palette, Cmd+, for Settings)
+  // Global keyboard shortcuts (Cmd+K palette, Cmd+, settings, Cmd+L lock, Cmd+T new local tab)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && key === "k") {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+
+      if (key === "k") {
         e.preventDefault();
         setCommandPaletteOpen((prev) => !prev);
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && key === ",") {
+      if (key === ",") {
         e.preventDefault();
         setSettingsOpen(true);
+        return;
+      }
+      if (key === "l" && securityEnabled) {
+        e.preventDefault();
+        onLock();
+        return;
+      }
+      if (key === "t" && !commandPaletteOpen && !settingsOpen) {
+        e.preventDefault();
+        openLocalTerminal();
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [securityEnabled, onLock, commandPaletteOpen, settingsOpen, openLocalTerminal]);
 
   // Cross-platform tab & split-pane shortcuts (Cmd+1..9/W/[/]/Opt+Arrows on macOS, Alt+1..9/Ctrl+Shift+W/Ctrl+PgUp/PgDn on Linux/Win)
   useEffect(() => {
@@ -521,7 +536,7 @@ export function Dashboard({
   }
 
   return (
-    <div className="relative isolate flex h-full max-h-dvh flex-col overflow-hidden px-[clamp(1rem,3vw,2rem)] py-[clamp(1rem,2.5vw,1.75rem)]">
+    <div className="relative isolate flex h-full max-h-dvh flex-col overflow-hidden">
       <Atmosphere variant="absolute" />
 
       <DashboardHeader
@@ -535,87 +550,90 @@ export function Dashboard({
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         onCycleTheme={onCycleTheme}
+        onSelectTheme={onSelectTheme}
         onLock={onLock}
       />
 
-      <SessionTabsBar
-        tabs={tabs}
-        activeTab={activeTab}
-        sessionViewActive={view === "session"}
-        detachedTabIds={detachedTabIds}
-        allSavedHosts={allSavedHosts}
-        terminalPrefs={terminalPrefs}
-        appTheme={theme}
-        onSelectTab={selectTab}
-        onCloseTab={closeTab}
-        onOpenLocalTerminal={openLocalTerminal}
-        onConnectHost={connectToHost}
-        onDetachTab={handleDetachTab}
-        onReattachTab={handleReattachTab}
-        onFocusDetachedTab={handleFocusDetachedTab}
-        onSplitPane={handleSplitPane}
-        onClosePane={handleClosePane}
-        onSetActivePane={handleSetActivePane}
-        onUpdateSplitRatio={handleUpdateSplitRatio}
-      />
-
-      {view === "dashboard" ? (
-        <InventoryView
-          items={items}
-          currentGroupId={currentGroupId}
-          currentGroup={currentGroup}
-          breadcrumbs={breadcrumbs}
-          groups={groups}
-          hosts={hosts}
-          hasAnyChildren={hasAnyChildren}
-          hasVisibleItems={hasVisibleItems}
-          searchQuery={searchQuery}
-          searchActive={searchActive}
-          searchInputRef={searchInputRef}
-          layout={layout}
-          sortDir={sortDir}
-          draggingId={draggingId}
-          dropTarget={dropTarget}
-          onSearchChange={setSearchQuery}
-          onSetLayout={setInventoryLayout}
-          onToggleSort={toggleSortDir}
-          onOpenImport={() => setImportOpen(true)}
-          onExport={() => void handleExport()}
-          onCreateGroup={() => setCreateGroupOpen(true)}
-          onCreateHost={() => setCreateHostOpen(true)}
-          onGoToRoot={goToRoot}
-          onGoToGroup={goToGroup}
-          onOpenGroup={openGroup}
-          onRenameGroup={setRenameGroupTarget}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-[clamp(1rem,3vw,2rem)] pb-[clamp(1rem,2.5vw,1.75rem)] pt-4">
+        <SessionTabsBar
+          tabs={tabs}
+          activeTab={activeTab}
+          sessionViewActive={view === "session"}
+          detachedTabIds={detachedTabIds}
+          allSavedHosts={allSavedHosts}
+          terminalPrefs={terminalPrefs}
+          appTheme={theme}
+          onSelectTab={selectTab}
+          onCloseTab={closeTab}
+          onOpenLocalTerminal={openLocalTerminal}
           onConnectHost={connectToHost}
-          onOpenSftpHost={(host) => {
-            setSftpMounted(true);
-            setView("sftp");
-            setPendingSftpHost({ host, nonce: Date.now() });
-          }}
-          onDuplicateHost={(host) => setDuplicateHostInput(buildDuplicateHostInput(host))}
-          onEditHost={setEditHostTarget}
-          onExportItem={(item) => void handleExportItem(item)}
-          onDeleteItem={setDeleteTarget}
-          onBeginDrag={beginPointerDrag}
+          onDetachTab={handleDetachTab}
+          onReattachTab={handleReattachTab}
+          onFocusDetachedTab={handleFocusDetachedTab}
+          onSplitPane={handleSplitPane}
+          onClosePane={handleClosePane}
+          onSetActivePane={handleSetActivePane}
+          onUpdateSplitRatio={handleUpdateSplitRatio}
         />
-      ) : null}
 
-      {sftpMounted ? (
-        <div
-          className={cn("mt-5 flex min-h-0 flex-col", view === "sftp" ? "flex-1" : "hidden")}
-          hidden={view !== "sftp"}
-          aria-hidden={view !== "sftp"}
-          inert={view !== "sftp" ? true : undefined}
-        >
-          <SftpView
+        {view === "dashboard" ? (
+          <InventoryView
             items={items}
-            appTheme={theme}
-            pendingSftpHost={pendingSftpHost}
-            onBlockingDialogChange={setSftpDialogOpen}
+            currentGroupId={currentGroupId}
+            currentGroup={currentGroup}
+            breadcrumbs={breadcrumbs}
+            groups={groups}
+            hosts={hosts}
+            hasAnyChildren={hasAnyChildren}
+            hasVisibleItems={hasVisibleItems}
+            searchQuery={searchQuery}
+            searchActive={searchActive}
+            searchInputRef={searchInputRef}
+            layout={layout}
+            sortDir={sortDir}
+            draggingId={draggingId}
+            dropTarget={dropTarget}
+            onSearchChange={setSearchQuery}
+            onSetLayout={setInventoryLayout}
+            onToggleSort={toggleSortDir}
+            onOpenImport={() => setImportOpen(true)}
+            onExport={() => void handleExport()}
+            onCreateGroup={() => setCreateGroupOpen(true)}
+            onCreateHost={() => setCreateHostOpen(true)}
+            onGoToRoot={goToRoot}
+            onGoToGroup={goToGroup}
+            onOpenGroup={openGroup}
+            onRenameGroup={setRenameGroupTarget}
+            onConnectHost={connectToHost}
+            onOpenSftpHost={(host) => {
+              setSftpMounted(true);
+              setView("sftp");
+              setPendingSftpHost({ host, nonce: Date.now() });
+            }}
+            onDuplicateHost={(host) => setDuplicateHostInput(buildDuplicateHostInput(host))}
+            onEditHost={setEditHostTarget}
+            onExportItem={(item) => void handleExportItem(item)}
+            onDeleteItem={setDeleteTarget}
+            onBeginDrag={beginPointerDrag}
           />
-        </div>
-      ) : null}
+        ) : null}
+
+        {sftpMounted ? (
+          <div
+            className={cn("mt-5 flex min-h-0 flex-col", view === "sftp" ? "flex-1" : "hidden")}
+            hidden={view !== "sftp"}
+            aria-hidden={view !== "sftp"}
+            inert={view !== "sftp" ? true : undefined}
+          >
+            <SftpView
+              items={items}
+              appTheme={theme}
+              pendingSftpHost={pendingSftpHost}
+              onBlockingDialogChange={setSftpDialogOpen}
+            />
+          </div>
+        ) : null}
+      </div>
 
       <NameDialog
         open={createGroupOpen}
