@@ -15,6 +15,7 @@ import {
   unlockWithPassword,
   validateMasterPasswordInput,
   verifierFromKeyBits,
+  type MasterPasswordRecord,
 } from "./masterPassword";
 
 describe("masterPassword security module (Hardened Invariant Tests)", () => {
@@ -156,7 +157,7 @@ describe("masterPassword security module (Hardened Invariant Tests)", () => {
         salt: bytesToBase64(new Uint8Array(16).fill(1)),
         hash: bytesToBase64(new Uint8Array(32).fill(2)),
         iterations: 100_000,
-      };
+      } as const satisfies MasterPasswordRecord;
       restoreMasterPasswordRecord(dummyRecord);
       expect(loadMasterPasswordRecord()).toEqual(dummyRecord);
       clearMasterPasswordRecord();
