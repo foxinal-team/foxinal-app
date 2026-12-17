@@ -28,7 +28,8 @@ function SecretToggle({
       variant="ghost"
       size="icon-sm"
       className={cn(
-        "z-10 shrink-0 border-0 bg-transparent text-ink-muted shadow-none hover:bg-foreground/5 hover:text-ink",
+        "z-10 shrink-0 border-0 bg-transparent text-ink-muted shadow-none",
+        "hover:bg-foreground/5 hover:text-ink active:!translate-y-0",
         className,
       )}
       disabled={disabled}
@@ -69,12 +70,14 @@ function SecretInput({
         className={cn("min-w-0 max-w-full pr-10", className)}
         {...props}
       />
-      <SecretToggle
-        visible={visible}
-        disabled={disabled}
-        onToggle={() => setVisible((v) => !v)}
-        className="absolute top-1/2 right-1 -translate-y-1/2"
-      />
+      <div className="pointer-events-none absolute inset-y-0 right-1 z-10 flex items-center">
+        <SecretToggle
+          visible={visible}
+          disabled={disabled}
+          onToggle={() => setVisible((v) => !v)}
+          className="pointer-events-auto"
+        />
+      </div>
     </div>
   );
 }
@@ -107,12 +110,14 @@ const SecretTextarea = React.forwardRef<
             : ({ WebkitTextSecurity: "disc" } as React.CSSProperties)),
         }}
       />
-      <SecretToggle
-        visible={visible}
-        disabled={disabled}
-        onToggle={() => setVisible((v) => !v)}
-        className="absolute top-1.5 right-1"
-      />
+      <div className="pointer-events-none absolute top-1.5 right-1 z-10">
+        <SecretToggle
+          visible={visible}
+          disabled={disabled}
+          onToggle={() => setVisible((v) => !v)}
+          className="pointer-events-auto"
+        />
+      </div>
     </div>
   );
 });
