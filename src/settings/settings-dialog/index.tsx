@@ -88,6 +88,7 @@ import {
   DEFAULT_CONNECTION_PREFS,
   type ConnectionPrefs,
 } from "@/settings/connectionPrefs";
+import { KnownHostsSection } from "./known-hosts-section";
 import { OutputRulesSection } from "./output-rules-section";
 
 type SettingsSection = "terminal" | "account" | "security" | "about";
@@ -1329,6 +1330,11 @@ export function SettingsDialog({
                     </Button>
                   </form>
                 ) : null}
+
+                <KnownHostsSection
+                  active={section === "security"}
+                  inventoryItems={inventoryItems}
+                />
               </TabsContent>
 
               <TabsContent

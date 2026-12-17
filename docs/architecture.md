@@ -114,7 +114,7 @@ The frontend interacts with the Rust backend via Tauri's `invoke` API and listen
 ### 2. State & Persistence
 - **Local-First**: All inventory data (hosts, groups) is persisted in the browser `localStorage` or encrypted inside the encrypted vault payload.
 - **Session Memory**: Unlocked vault credentials remain in frontend memory during an active session and are wiped immediately upon lock or window unload.
-- **Custom Known-Hosts**: Foxinal maintains its own isolated `ssh_known_hosts` file under the application data directory (`app_data_dir()`), preventing conflicts with the user's global `~/.ssh/known_hosts`.
+- **Custom Known-Hosts**: Foxinal maintains its own isolated `ssh_known_hosts` file under the application data directory (`app_data_dir()`), preventing conflicts with the user's global `~/.ssh/known_hosts`. Settings → Security exposes list/remove/clear-all via `known_hosts.rs` IPC.
 
 ---
 

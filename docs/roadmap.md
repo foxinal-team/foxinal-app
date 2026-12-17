@@ -63,7 +63,7 @@
 | `[ ]` | **Agent Forwarding (`-A`)** | Forward local `ssh-agent` through jump hosts so destination auth uses the client agent without copying keys. | v1.4 |
 | `[ ]` | **Import from `~/.ssh/config` & `known_hosts`** | One-click parser to import existing OpenSSH configuration files, host aliases, and identity files. | v1.4 |
 | `[ ]` | **SSH Key Pair Generator & 1-Click `ssh-copy-id`** | Built-in Ed25519/RSA-4096 key generator with automated public key deployment to remote servers. | v1.4 |
-| `[ ]` | **Known Hosts Manager UI** | Browse / trust / remove entries in Foxinal’s `ssh_known_hosts` with fingerprints (richer than accept-new overlay alone). | v1.4 |
+| `[x]` | **Known Hosts Manager UI** | Browse / search / remove entries in Foxinal’s `ssh_known_hosts` with SHA256 fingerprints (Settings → Security); richer than accept-new overlay alone. | v1.8 |
 | `[ ]` | **SSH Certificates** | Support OpenSSH certificate identities for hosts that use CA-signed user/host certs. | v1.5 |
 | `[ ]` | **SSH Agent & Hardware Security Keys** | Native integration with system `ssh-agent`, 1Password SSH Agent, and YubiKey (PKCS#11 / FIDO2). | v1.5 |
 | `[ ]` | **Mosh (Mobile Shell) Protocol Support** | Roaming-friendly sessions that gracefully survive Wi-Fi hops, IP roaming, and high-latency mobile networks. | v1.5 |

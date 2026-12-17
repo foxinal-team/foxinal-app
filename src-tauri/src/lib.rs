@@ -7,6 +7,7 @@ use std::process::Command;
 use tauri::{AppHandle, Manager};
 
 mod health;
+mod known_hosts;
 mod popout;
 mod sftp;
 
@@ -345,30 +346,48 @@ fn clear_ssh_host_key(app: AppHandle, address: String, port: u16) -> Result<(), 
         return Ok(());
     }
 
+    let patterns = known_hosts_host_patterns(address, port);
+    known_hosts::remove_entries_matching_patterns(&known_hosts, &patterns)?;
+
+    // Also run ssh-keygen -R for hashed entries OpenSSH may have written.
     let program = if cfg!(windows) {
         "ssh-keygen.exe"
     } else {
         "ssh-keygen"
     };
-
-    for host in known_hosts_host_patterns(address, port) {
+    for host in &patterns {
         let _ = Command::new(program)
-            .args([
-                "-R",
-                &host,
-                "-f",
-                &known_hosts.to_string_lossy(),
-            ])
+            .args(["-R", host, "-f", &known_hosts.to_string_lossy()])
             .output();
     }
-
-    // ssh-keygen leaves a `.old` backup — drop it quietly.
     let old = PathBuf::from(format!("{}.old", known_hosts.display()));
     if old.exists() {
         let _ = fs::remove_file(&old);
     }
 
     Ok(())
+}
+
+#[tauri::command]
+fn list_ssh_known_hosts(app: AppHandle) -> Result<Vec<known_hosts::KnownHostEntry>, String> {
+    let path = app_known_hosts_path(&app)?;
+    known_hosts::list_entries(&path)
+}
+
+#[tauri::command]
+fn remove_ssh_known_host(app: AppHandle, id: String) -> Result<(), String> {
+    let path = app_known_hosts_path(&app)?;
+    let removed = known_hosts::remove_entry_by_id(&path, &id)?;
+    if !removed {
+        return Err("Trusted host entry not found.".into());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn clear_all_ssh_known_hosts(app: AppHandle) -> Result<(), String> {
+    let path = app_known_hosts_path(&app)?;
+    known_hosts::clear_all_entries(&path)
 }
 
 fn write_temp_private_key(private_key: &str) -> Result<PathBuf, String> {
@@ -447,6 +466,9 @@ pub fn run() {
             prepare_ssh_launch,
             cleanup_ssh_temp,
             clear_ssh_host_key,
+            list_ssh_known_hosts,
+            remove_ssh_known_host,
+            clear_all_ssh_known_hosts,
             clipboard_write_text,
             clipboard_read_text,
             write_export_file,

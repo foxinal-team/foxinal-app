@@ -11,12 +11,13 @@ SSH connection manager (in progress). Local-first dashboard (nested groups + SSH
 
 - **No server sync yet** — always local mode
 - **First run / no master password** → open dashboard unlocked (no login screen)
-- **Optional master password** — Settings → Account → Security; PBKDF2 → AES key in memory only; stored verifier is **SHA-256(key bits)** (`foxinal-master-password` v2); **AES-GCM inventory** (`foxinal-inventory-vault`); plaintext `foxinal-inventory` when unset
+- **Optional master password** — Settings → Security; PBKDF2 → AES key in memory only; stored verifier is **SHA-256(key bits)** (`foxinal-master-password` v2); **AES-GCM inventory** (`foxinal-inventory-vault`); plaintext `foxinal-inventory` when unset
 - Legacy v1 stored raw key bits as verifier — successful unlock rewrites to v2 (vault ciphertext unchanged)
 - Unlock derives in-memory `CryptoKey`; saves re-encrypt; Lock clears key from memory
 - **Lock** also closes all `popout-*` windows and clears popout tab storage + in-memory popout secrets (`close_all_popout_windows`)
 - **Pop-out tabs**: `localStorage` stores **redacted** layout only (no password/privateKey); secrets live in Rust `PopoutSecretStore` until reattach/close/lock
 - **Lock prefs** (`foxinal-security-prefs`, Settings → Security): auto-lock after idle; lock when app is hidden — suspended while dialogs are open; no window.blur (false-triggers in Tauri)
+- **Trusted hosts** (Settings → Security): browse/search/remove/clear Foxinal `ssh_known_hosts` (`list_ssh_known_hosts` / `remove_ssh_known_host` / `clear_all_ssh_known_hosts`); overlay mismatch still uses `clear_ssh_host_key`
 - Session type: `AppSession` = `{ kind: "local" }` when unlocked
 
 ## Stack
@@ -81,7 +82,8 @@ src/
 - PTY: vendored `src-tauri/crates/tauri-plugin-pty` — blocking read/wait moved to `spawn_blocking` (upstream freezes multi-session apps on Linux)
 - SSH launch (`prepare_ssh_launch`): Foxinal `ssh_known_hosts` in app data (`StrictHostKeyChecking=accept-new`, ignores `~/.ssh` / global known_hosts); keepalive from `foxinal-connection-prefs` (`ServerAliveInterval` / `CountMax` / `TCPKeepAlive`); **auto-reconnect** after ready drop (backoff + Cancel; skip auth/host-key failures)
 - SFTP + host-health `ssh2` sessions verify the same `ssh_known_hosts` (TOFU accept-new; mismatch → “Host key verification failed”)
-- Host key mismatch → overlay **Trust host & retry** (`clear_ssh_host_key` then reconnect)
+- Host key mismatch → overlay **Trust host & retry** (`clear_ssh_host_key` then reconnect); full list in Settings → Security → Trusted hosts
+- `src-tauri/src/known_hosts.rs` — parse/fingerprint/list/remove; `src/settings/knownHosts.ts` + `known-hosts-section`
 - Connection fail / disconnect overlay → **Show logs** (captured SSH/PTY output, copyable)
 - SSH disconnect after ready → Disconnected overlay with **Reconnect**; first-connect failures keep **Retry**
 - Local navbar item opens another OS shell tab

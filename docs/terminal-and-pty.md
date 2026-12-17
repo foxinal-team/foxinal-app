@@ -37,6 +37,11 @@ When a host connection is initiated:
    - **Password Auth**: Native password prompts detected by `TerminalView.tsx` automatically inject stored credentials or prompt the user.
 3. **Host Key Changes**:
    - If a host key changes, Foxinal provides in-app recovery via `clear_ssh_host_key` to remove outdated signatures from `ssh_known_hosts`.
+4. **Known Hosts Manager** (Settings → Security → Trusted hosts):
+   - `list_ssh_known_hosts` — parse app-data `ssh_known_hosts` into entries (hosts, key type, SHA256 fingerprint; hashed markers shown as “Hashed host”).
+   - `remove_ssh_known_host` — delete one entry by stable id (rewrite file).
+   - `clear_all_ssh_known_hosts` — empty the file.
+   - Connection overlay still uses `clear_ssh_host_key(address, port)` (pattern match + `ssh-keygen -R` for hashed lines).
 
 ---
 

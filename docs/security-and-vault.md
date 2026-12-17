@@ -43,7 +43,7 @@ Configured in `src/security/prefs.ts` and `src/hooks/useLockGuards.ts`:
 - **Lock on App Hide**: Locks when the document becomes hidden (not `window.blur` — false-triggers in Tauri).
 - **Memory Clearing**: Lock clears the in-memory `CryptoKey` / unlocked React state (Dashboard unmounts), closes all detached `popout-*` windows, and wipes popout secrets held in Rust memory.
 - **Pop-out sessions**: Tab layout may be cached in `localStorage` **without** passwords/private keys; credentials for detached windows are kept only in the Rust `PopoutSecretStore` until reattach, close, or lock.
-- **Host keys**: Terminal OpenSSH and SFTP/health (`ssh2`) share Foxinal’s app-data `ssh_known_hosts` with accept-new TOFU; mismatches surface as host key verification failures (Trust & retry clears the entry).
+- **Host keys**: Terminal OpenSSH and SFTP/health (`ssh2`) share Foxinal’s app-data `ssh_known_hosts` with accept-new TOFU; mismatches surface as host key verification failures (Trust & retry clears the entry). Manage accepted keys in **Settings → Security → Trusted hosts** (list / search / remove / clear all with SHA256 fingerprints).
 - **Clipboard Management**: Uses `arboard` in Rust for clipboard read/write without webview permission popups.
 
 ---
