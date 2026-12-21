@@ -46,6 +46,11 @@ Read the document below that matches what you are working on:
    - Tailwind CSS v4 + Radix UI / shadcn (`src/components/ui/*`) + Tabler Icons (`@tabler/icons-react`).
    - Follow folder-per-component (`<name>/index.tsx`), named exports (except Next route files), single `<main>` in `src/app/layout.tsx`, and `.cursor/rules/*.mdc` conventions.
 
+6. **Check After Code Changes**:
+   - After edits, run `pnpm typecheck`, `pnpm test`, `cargo check --manifest-path src-tauri/Cargo.toml --all-targets`, and `pnpm test:rust`.
+   - If startup or native compile can be affected, run `pnpm tauri dev` or workspace `./dev.sh app` and confirm there are no `warning:` / `error:` lines.
+   - Do not leave the task with unresolved compiler or test warnings.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

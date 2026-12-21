@@ -126,4 +126,5 @@ pnpm dev            # frontend only — terminal/SSH fail without Tauri
 - Prefer `@/` imports for `components`, `hooks`, `lib`, and feature modules
 - A11y: label icon-only controls; use `inert` on parked session/SFTP panes; inventory opens on double-click/Enter; SFTP folders open on Enter; toggles use `aria-pressed`
 - Never commit `src-tauri/target/`, `node_modules/`, `dist/`, `.env` / `.env.*` (keep `.env.example`), `.pnpm-store/`
+- After code changes: `pnpm typecheck`, `pnpm test`, `cargo check --all-targets`, `pnpm test:rust`; clear compiler warnings before finishing
 - Next (see `docs/roadmap.md`): identities, port forwarding, jump/agent-forward, snippets, broadcast, known_hosts import, self-hosted sync; later workspaces / mobile / team vaults

@@ -1,0 +1,16 @@
+---
+description: After app code changes, re-run typecheck, tests, and cargo check
+alwaysApply: true
+---
+
+# Check after code changes
+
+After any code change in this repo, before finishing:
+
+1. `pnpm typecheck`
+2. `pnpm test`
+3. `cargo check --manifest-path src-tauri/Cargo.toml --all-targets`
+4. `pnpm test:rust`
+5. If startup or native compile can be affected, run `pnpm tauri dev` or workspace `./dev.sh app` and confirm the log has no `warning:` / `error:`.
+
+Treat warnings as unfinished work. Fix them and re-run until clean.
