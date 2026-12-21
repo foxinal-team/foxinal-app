@@ -82,7 +82,7 @@ fn host_display_from_marker(marker: &str) -> String {
 
 /// Parse a single known_hosts line. Returns None for blanks, comments, and
 /// `@cert-authority` / `@revoked` markers (v1 UI ignores those).
-pub fn parse_known_hosts_line(line: &str) -> Option<ParsedLine> {
+fn parse_known_hosts_line(line: &str) -> Option<ParsedLine> {
     let raw = line.trim();
     if raw.is_empty() || raw.starts_with('#') {
         return None;
@@ -313,8 +313,6 @@ mod tests {
 
     #[test]
     fn parse_plain_host_port_22() {
-        // Use a decodable key: pad SAMPLE if needed
-        let key = "AAAA"; // too short may fail — use proper length
         let key = STANDARD.encode([0u8; 51]); // arbitrary blob
         let line = format!("192.168.1.10 ssh-ed25519 {key}");
         let parsed = parse_known_hosts_line(&line).expect("parse");
