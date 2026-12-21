@@ -57,6 +57,8 @@ foxinal/
 │   │   ├── move-commit.ts        # Shared move toast + Undo commit path
 │   │   ├── move-to-dialog/       # Keyboard/menu destination picker
 │   │   ├── transfer.ts           # Import / export serializers & parsers
+│   │   ├── ssh-config.ts         # OpenSSH config parser
+│   │   ├── ssh-import.ts         # SSH config preview + host mapping
 │   │   └── useInventory.ts       # React hook for CRUD & tree operations
 │   ├── security/                 # Encryption & Vault implementation
 │   │   ├── vault.ts              # AES-GCM / PBKDF2 encryption engine

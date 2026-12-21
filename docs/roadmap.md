@@ -61,7 +61,8 @@
 | `[ ]` | **SSH Port Forwarding / Tunnels Manager** | Visual manager for Local (`-L`), Remote (`-R`), and Dynamic SOCKS5 (`-D`) port forwards with live status; saved tunnels open without a full shell. | v1.4 |
 | `[ ]` | **Jump Host / ProxyJump / Bastion Support** | Connect to private subnet servers through a Bastion / Gateway host (`ProxyJump bastion.example.com`). | v1.4 |
 | `[ ]` | **Agent Forwarding (`-A`)** | Forward local `ssh-agent` through jump hosts so destination auth uses the client agent without copying keys. | v1.4 |
-| `[ ]` | **Import from `~/.ssh/config` & `known_hosts`** | One-click parser to import existing OpenSSH configuration files, host aliases, and identity files. | v1.4 |
+| `[x]` | **Import from `~/.ssh/config`** | Import OpenSSH config hosts (`Host` / `HostName` / `User` / `Port` / `IdentityFile` / `Include`) into an `SSH config` group, with preview and duplicate skip. | v1.8 |
+| `[ ]` | **Import from `known_hosts`** | Import OpenSSH `known_hosts` entries into Foxinal’s app-scoped trusted hosts list. | v1.8 |
 | `[ ]` | **SSH Key Pair Generator & 1-Click `ssh-copy-id`** | Built-in Ed25519/RSA-4096 key generator with automated public key deployment to remote servers. | v1.4 |
 | `[x]` | **Known Hosts Manager UI** | Browse / search / remove entries in Foxinal’s `ssh_known_hosts` with SHA256 fingerprints (Settings → Security); richer than accept-new overlay alone. | v1.8 |
 | `[ ]` | **SSH Certificates** | Support OpenSSH certificate identities for hosts that use CA-signed user/host certs. | v1.5 |

@@ -71,7 +71,7 @@ src/
 - **Sibling names unique** under each parent (groups + hosts share the namespace)
 - **Duplicate host** (copy icon) opens prefilled create dialog (`name copy`, same credentials)
 - Dashboard: **search** current folder **and nested** groups/hosts (shows relative path); ⌘F / Ctrl+F focuses search (Esc clears/blurs); **list/grid** + **A–Z / Z–A** (`foxinal-inventory-layout`, `foxinal-inventory-sort`)
-- **Import / Export** JSON (`foxinal-inventory` v1): Import opens `ImportDialog` — Tauri `onDragDropEvent` + native `dialog` open filtered to `.json`; Export writes to Downloads via `write_export_file` and toast links to reveal in Finder / Files / Explorer (`revealItemInDir`); at root = whole inventory; inside a group = that group’s subtree / import into that group
+- **Import / Export** JSON (`foxinal-inventory` v1) plus **SSH config import**: Import opens `ImportDialog` — JSON via Tauri drop + `.json` picker; SSH config via `~/.ssh/config` or any OpenSSH file. Parser in `src/inventory/ssh-config.ts`; preview/load keys in `src/inventory/ssh-import.ts`. Hosts merge into an `SSH config` group in the current folder. Export writes to Downloads via `write_export_file` and toast links to reveal in Finder / Files / Explorer (`revealItemInDir`); at root = whole inventory; inside a group = that group’s subtree / import into that group
 - Plugins: `tauri-plugin-opener`, `tauri-plugin-dialog` (capabilities: `opener:default`, `dialog:default`)
 - **Inventory** — double-click or Enter/Space on a card to open a group / connect to a host (grip + action buttons excluded); grip-drag to move
 - **Drag-and-drop**: pointer DnD modules — `inventory-drag-utils`, `use-inventory-drag`, `use-inventory-selection`, `move-commit`, `inventory-interaction-context`; grip → arm ~6px → preview (+count); multi-select via `selectionMoveRoots`; hover-open ~1.1s; edge-scroll; current-folder drop zone; invalid reason + Undo toast; Cut/Paste / Move to…; `canMoveItems`
@@ -126,4 +126,4 @@ pnpm dev            # frontend only — terminal/SSH fail without Tauri
 - Prefer `@/` imports for `components`, `hooks`, `lib`, and feature modules
 - A11y: label icon-only controls; use `inert` on parked session/SFTP panes; inventory opens on double-click/Enter; SFTP folders open on Enter; toggles use `aria-pressed`
 - Never commit `src-tauri/target/`, `node_modules/`, `dist/`, `.env` / `.env.*` (keep `.env.example`), `.pnpm-store/`
-- Next (see `docs/roadmap.md`): identities, port forwarding, jump/agent-forward, snippets, broadcast, known-hosts UI, self-hosted sync; later workspaces / mobile / team vaults
+- Next (see `docs/roadmap.md`): identities, port forwarding, jump/agent-forward, snippets, broadcast, known_hosts import, self-hosted sync; later workspaces / mobile / team vaults

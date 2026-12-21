@@ -66,8 +66,8 @@ interface Group {
 ## Import & Export (`src/inventory/transfer.ts`)
 
 - **JSON Export**: Exports full inventory (with optional inclusion/exclusion of credentials) formatted with schema versioning. Writes directly to the user's `Downloads` folder using `write_export_file`.
-- **SSH Config Import**: Parses standard OpenSSH configuration files (`~/.ssh/config`), extracting `Host`, `HostName`, `User`, `Port`, and `IdentityFile`.
-- **Custom JSON Import**: Validates schema and resolves group hierarchy collisions.
+- **JSON Import**: Validates schema and resolves group hierarchy collisions.
+- **SSH Config Import** (`src/inventory/ssh-config.ts`, `src/inventory/ssh-import.ts`): Import dialog can read `~/.ssh/config` or another OpenSSH config. Parses `Host`, `HostName`, `User`, `Port`, `IdentityFile`, and `Include` (no globs). `Host *` supplies defaults; wildcard aliases and `Match` blocks are skipped. Concrete hosts land in an `SSH config` group in the current folder. Duplicate `user@address:port` entries are skipped. Unencrypted `IdentityFile` PEMs are copied into the host vault record; passphrase-protected or missing keys stay empty and are flagged in the preview. `ProxyJump` / `ProxyCommand` are reported, not applied. Known_hosts import is still separate.
 
 ---
 

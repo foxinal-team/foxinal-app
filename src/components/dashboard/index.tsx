@@ -30,6 +30,10 @@ import {
   writeExportFile,
   type FoxinalExport,
 } from "@/inventory/transfer";
+import {
+  buildSshImportItems,
+  type SshImportCandidate,
+} from "@/inventory/ssh-import";
 import type {
   DetectedCloudBadge,
   DetectedOsBadge,
@@ -588,6 +592,29 @@ export function Dashboard({
     }
   }
 
+  async function handleImportSsh(selected: SshImportCandidate[]) {
+    setImportBusy(true);
+    try {
+      const incoming = buildSshImportItems(selected);
+      const merged = mergeImportedItems(items, incoming, currentGroupId);
+      if (!merged.ok || !merged.items) {
+        toast.error(!merged.ok ? merged.error : "Could not import SSH hosts.");
+        return;
+      }
+
+      replaceItems(merged.items);
+      setImportOpen(false);
+      const hostCount = selected.filter((candidate) => !candidate.duplicate).length;
+      toast.success(
+        currentGroup
+          ? `Imported ${hostCount} SSH host${hostCount === 1 ? "" : "s"} into “${currentGroup.name}”.`
+          : `Imported ${hostCount} SSH host${hostCount === 1 ? "" : "s"}.`,
+      );
+    } finally {
+      setImportBusy(false);
+    }
+  }
+
   return (
     <div className="relative isolate flex h-full max-h-dvh flex-col overflow-hidden">
       <Atmosphere variant="absolute" />
@@ -727,11 +754,13 @@ export function Dashboard({
       <ImportDialog
         open={importOpen}
         destinationLabel={parentLabel}
+        items={items}
         busy={importBusy}
         onClose={() => {
           if (!importBusy) setImportOpen(false);
         }}
-        onImport={handleImportFile}
+        onImportJson={handleImportFile}
+        onImportSsh={handleImportSsh}
       />
 
       <NameDialog

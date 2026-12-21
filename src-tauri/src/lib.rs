@@ -86,6 +86,17 @@ fn write_export_file(app: AppHandle, filename: String, contents: String) -> Resu
     Ok(path.to_string_lossy().to_string())
 }
 
+/// Local account name used when an SSH config Host block omits User.
+#[tauri::command]
+fn local_os_username() -> String {
+    std::env::var("USER")
+        .or_else(|_| std::env::var("USERNAME"))
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "user".to_string())
+}
+
 /// Read a user-selected import file (dialog / drag-drop path).
 #[tauri::command]
 fn read_text_file(path: String) -> Result<String, String> {
@@ -473,6 +484,7 @@ pub fn run() {
             clipboard_read_text,
             write_export_file,
             read_text_file,
+            local_os_username,
             open_detached_window,
             focus_window,
             close_window,

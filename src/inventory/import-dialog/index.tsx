@@ -5,9 +5,10 @@ import {
 } from "@tabler/icons-react";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DialogIcon } from "@/components/dialog-icon";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -20,16 +21,24 @@ import {
   basenameFromPath,
   isJsonPath,
 } from "@/inventory/transfer";
+import {
+  defaultSshConfigPath,
+  loadDefaultSshImportIo,
+  previewSshConfigImport,
+  type SshImportCandidate,
+  type SshImportPreview,
+} from "@/inventory/ssh-import";
+import type { InventoryItem } from "@/inventory/types";
 import { cn } from "@/lib/utils";
 
 type ImportDialogProps = {
   open: boolean;
-  /** Where items will be imported (shown in the lede). */
   destinationLabel: string;
+  items: InventoryItem[];
   busy?: boolean;
   onClose: () => void;
-  /** Runs only when the user clicks Import with a file selected. */
-  onImport: (path: string) => void | Promise<void>;
+  onImportJson: (path: string) => void | Promise<void>;
+  onImportSsh: (selected: SshImportCandidate[]) => void | Promise<void>;
 };
 
 type SelectedFile = {
@@ -37,26 +46,78 @@ type SelectedFile = {
   name: string;
 };
 
+type ImportSource = "json" | "ssh";
+
+function keyLabel(candidate: SshImportCandidate): string {
+  if (candidate.authMethod !== "key") return "Password / prompt";
+  if (candidate.keyStatus === "loaded") return "Key loaded";
+  if (candidate.keyStatus === "encrypted") return "Key needs passphrase";
+  if (candidate.keyStatus === "missing") return "Key file missing";
+  if (candidate.keyStatus === "invalid") return "Key file invalid";
+  return "Key";
+}
+
 export function ImportDialog({
   open,
   destinationLabel,
+  items,
   busy = false,
   onClose,
-  onImport,
+  onImportJson,
+  onImportSsh,
 }: ImportDialogProps) {
+  const [source, setSource] = useState<ImportSource>("json");
   const [file, setFile] = useState<SelectedFile | null>(null);
   const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [preview, setPreview] = useState<SshImportPreview | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [previewBusy, setPreviewBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    setSource("json");
     setFile(null);
     setError("");
     setDragging(false);
+    setPreview(null);
+    setSelectedIds([]);
+    setPreviewBusy(false);
   }, [open]);
 
-  // Tauri does not expose OS file drops through HTML5 dataTransfer — use the
-  // webview drag-drop API while this dialog is open.
+  const importable = useMemo(
+    () => preview?.candidates.filter((candidate) => !candidate.duplicate) ?? [],
+    [preview],
+  );
+
+  async function loadSshPreview(path: string) {
+    setPreviewBusy(true);
+    setError("");
+    try {
+      const io = await loadDefaultSshImportIo();
+      const next = await previewSshConfigImport(path, items, io);
+      setPreview(next);
+      setSelectedIds(
+        next.candidates
+          .filter((candidate) => !candidate.duplicate)
+          .map((candidate) => candidate.id),
+      );
+      setFile({ path, name: basenameFromPath(path) });
+    } catch (err) {
+      setPreview(null);
+      setSelectedIds([]);
+      const message =
+        typeof err === "string" && err.trim()
+          ? err
+          : err instanceof Error
+            ? err.message
+            : "Could not read that SSH config.";
+      setError(message);
+    } finally {
+      setPreviewBusy(false);
+    }
+  }
+
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
@@ -64,7 +125,7 @@ export function ImportDialog({
 
     void getCurrentWebview()
       .onDragDropEvent((event) => {
-        if (cancelled || busy) return;
+        if (cancelled || busy || previewBusy) return;
         const { type } = event.payload;
         if (type === "enter" || type === "over") {
           setDragging(true);
@@ -79,13 +140,17 @@ export function ImportDialog({
         setDragging(false);
         const path = event.payload.paths[0];
         if (!path) return;
-        if (!isJsonPath(path)) {
-          setFile(null);
-          setError("Drop a foxinal export JSON file (.json).");
+        if (source === "json") {
+          if (!isJsonPath(path)) {
+            setFile(null);
+            setError("Drop a foxinal export JSON file (.json).");
+            return;
+          }
+          setFile({ path, name: basenameFromPath(path) });
+          setError("");
           return;
         }
-        setFile({ path, name: basenameFromPath(path) });
-        setError("");
+        void loadSshPreview(path);
       })
       .then((fn) => {
         if (cancelled) fn();
@@ -97,27 +162,37 @@ export function ImportDialog({
       cancelled = true;
       unlisten?.();
     };
-  }, [open, busy]);
+  }, [open, busy, previewBusy, source, items]);
 
   async function browseForFile() {
-    if (busy) return;
+    if (busy || previewBusy) return;
     try {
       const selected = await openFileDialog({
         multiple: false,
         directory: false,
-        title: "Import foxinal connections",
-        filters: [{ name: "JSON", extensions: ["json"] }],
+        title:
+          source === "json"
+            ? "Import foxinal connections"
+            : "Import SSH config",
+        filters:
+          source === "json"
+            ? [{ name: "JSON", extensions: ["json"] }]
+            : undefined,
       });
       if (selected === null) return;
       const path = Array.isArray(selected) ? selected[0] : selected;
       if (!path) return;
-      if (!isJsonPath(path)) {
-        setFile(null);
-        setError("Choose a foxinal export JSON file.");
+      if (source === "json") {
+        if (!isJsonPath(path)) {
+          setFile(null);
+          setError("Choose a foxinal export JSON file.");
+          return;
+        }
+        setFile({ path, name: basenameFromPath(path) });
+        setError("");
         return;
       }
-      setFile({ path, name: basenameFromPath(path) });
-      setError("");
+      await loadSshPreview(path);
     } catch (err) {
       const message =
         typeof err === "string" && err.trim()
@@ -129,20 +204,55 @@ export function ImportDialog({
     }
   }
 
-  async function handleImport() {
-    if (!file || busy) return;
-    setError("");
-    await onImport(file.path);
+  async function importDefaultSshConfig() {
+    if (busy || previewBusy) return;
+    try {
+      const io = await loadDefaultSshImportIo();
+      await loadSshPreview(defaultSshConfigPath(io.homeDir));
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Could not resolve ~/.ssh/config.";
+      setError(message);
+    }
   }
+
+  async function handleImport() {
+    if (busy || previewBusy) return;
+    setError("");
+    if (source === "json") {
+      if (!file) return;
+      await onImportJson(file.path);
+      return;
+    }
+    if (!preview) return;
+    const selected = preview.candidates.filter(
+      (candidate) =>
+        selectedIds.includes(candidate.id) && !candidate.duplicate,
+    );
+    if (selected.length === 0) {
+      setError("Select at least one host to import.");
+      return;
+    }
+    await onImportSsh(selected);
+  }
+
+  const locked = busy || previewBusy;
+  const canImport =
+    source === "json"
+      ? Boolean(file)
+      : selectedIds.some((id) => importable.some((candidate) => candidate.id === id));
 
   return (
     <Dialog
       open={open}
       onOpenChange={(v) => {
-        if (!v && !busy) onClose();
+        if (!v && !locked) onClose();
       }}
     >
-      <DialogContent size="wide" aria-busy={busy || undefined}>
+      <DialogContent
+        size={preview ? "settings" : "wide"}
+        aria-busy={locked || undefined}
+      >
         <DialogHeader>
           <DialogIcon>
             <IconFileImport size={22} stroke={1.75} aria-hidden />
@@ -150,37 +260,83 @@ export function ImportDialog({
           <div>
             <DialogTitle>Import connections</DialogTitle>
             <DialogDescription>
-              Into {destinationLabel}. Drop a foxinal export JSON, or choose a
-              file.
+              Into {destinationLabel}. Import a Foxinal JSON export or an
+              OpenSSH config.
             </DialogDescription>
           </div>
         </DialogHeader>
 
         <div className="flex min-w-0 flex-col gap-3">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void browseForFile()}
-            className={cn(
-              "flex min-h-36 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-dashed border-line bg-[var(--field-bg)] px-4 py-6 text-center transition-colors",
-              "hover:border-fox/45 hover:bg-fox/5",
-              "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-[var(--ring)] focus-visible:outline-none",
-              dragging && "border-fox bg-fox/10",
-              busy && "pointer-events-none opacity-60",
-            )}
-          >
-            <span className="grid size-10 place-items-center rounded-[var(--radius-sm)] bg-fox/12 text-fox">
-              <IconFileImport size={22} stroke={1.75} aria-hidden />
-            </span>
-            <span className="text-[0.9rem] font-semibold text-ink">
-              {dragging ? "Drop to select" : "Drag & drop a JSON file here"}
-            </span>
-            <span className="text-[0.8rem] text-ink-muted">
-              or click to browse
-            </span>
-          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant={source === "json" ? "default" : "outline"}
+              disabled={locked}
+              onClick={() => {
+                setSource("json");
+                setFile(null);
+                setPreview(null);
+                setError("");
+              }}
+            >
+              Foxinal JSON
+            </Button>
+            <Button
+              type="button"
+              variant={source === "ssh" ? "default" : "outline"}
+              disabled={locked}
+              onClick={() => {
+                setSource("ssh");
+                setFile(null);
+                setPreview(null);
+                setError("");
+              }}
+            >
+              SSH config
+            </Button>
+          </div>
 
-          {file ? (
+          {source === "ssh" && !preview ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={locked}
+              onClick={() => void importDefaultSshConfig()}
+            >
+              Import ~/.ssh/config
+            </Button>
+          ) : null}
+
+          {!preview ? (
+            <button
+              type="button"
+              disabled={locked}
+              onClick={() => void browseForFile()}
+              className={cn(
+                "flex min-h-36 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-dashed border-line bg-[var(--field-bg)] px-4 py-6 text-center transition-colors",
+                "hover:border-fox/45 hover:bg-fox/5",
+                "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-[var(--ring)] focus-visible:outline-none",
+                dragging && "border-fox bg-fox/10",
+                locked && "pointer-events-none opacity-60",
+              )}
+            >
+              <span className="grid size-10 place-items-center rounded-[var(--radius-sm)] bg-fox/12 text-fox">
+                <IconFileImport size={22} stroke={1.75} aria-hidden />
+              </span>
+              <span className="text-[0.9rem] font-semibold text-ink">
+                {dragging
+                  ? "Drop to select"
+                  : source === "json"
+                    ? "Drag & drop a JSON file here"
+                    : "Drag & drop an SSH config here"}
+              </span>
+              <span className="text-[0.8rem] text-ink-muted">
+                or click to browse
+              </span>
+            </button>
+          ) : null}
+
+          {file && !preview ? (
             <div className="flex min-w-0 items-center gap-2 rounded-[var(--radius-sm)] border border-line bg-surface px-3 py-2">
               <IconFile
                 className="shrink-0 text-fox"
@@ -199,7 +355,7 @@ export function ImportDialog({
                 variant="ghost"
                 size="icon-sm"
                 className="size-7 shrink-0"
-                disabled={busy}
+                disabled={locked}
                 aria-label="Remove selected file"
                 onClick={() => {
                   setFile(null);
@@ -208,6 +364,80 @@ export function ImportDialog({
               >
                 <IconX size={16} stroke={1.75} aria-hidden />
               </Button>
+            </div>
+          ) : null}
+
+          {preview ? (
+            <div className="flex min-h-0 flex-1 flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="m-0 truncate text-[0.8rem] text-ink-muted" title={preview.sourcePath}>
+                  {preview.candidates.length} host
+                  {preview.candidates.length === 1 ? "" : "s"} found
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={locked}
+                  onClick={() => {
+                    setPreview(null);
+                    setFile(null);
+                    setSelectedIds([]);
+                  }}
+                >
+                  Choose another file
+                </Button>
+              </div>
+              <div className="max-h-64 overflow-auto rounded-[var(--radius-sm)] border border-line">
+                {preview.candidates.length === 0 ? (
+                  <p className="m-0 px-3 py-6 text-center text-[0.8rem] text-ink-muted">
+                    No importable Host entries found.
+                  </p>
+                ) : (
+                  <ul className="m-0 divide-y divide-line p-0">
+                    {preview.candidates.map((candidate) => {
+                      const checked = selectedIds.includes(candidate.id);
+                      return (
+                        <li key={candidate.id} className="flex gap-2 px-3 py-2">
+                          <Checkbox
+                            checked={checked}
+                            disabled={locked || candidate.duplicate}
+                            aria-label={`Import ${candidate.name}`}
+                            onCheckedChange={(value) => {
+                              setSelectedIds((prev) =>
+                                value === true
+                                  ? [...prev, candidate.id]
+                                  : prev.filter((id) => id !== candidate.id),
+                              );
+                            }}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="m-0 truncate text-[0.85rem] font-semibold text-ink">
+                              {candidate.name}
+                            </p>
+                            <p className="m-0 truncate text-[0.75rem] text-ink-muted">
+                              {candidate.username}@{candidate.address}
+                              {candidate.port === 22 ? "" : `:${candidate.port}`}
+                              {" · "}
+                              {keyLabel(candidate)}
+                            </p>
+                            {candidate.warnings.length > 0 ? (
+                              <p className="m-0 text-[0.72rem] text-ink-muted">
+                                {candidate.warnings.join(" · ")}
+                              </p>
+                            ) : null}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+              {preview.warnings.length > 0 ? (
+                <p className="m-0 text-[0.72rem] text-ink-muted">
+                  {preview.warnings.join(" · ")}
+                </p>
+              ) : null}
             </div>
           ) : null}
 
@@ -225,7 +455,7 @@ export function ImportDialog({
           <Button
             type="button"
             variant="outline"
-            disabled={busy}
+            disabled={locked}
             onClick={onClose}
           >
             <IconX size={16} stroke={1.75} aria-hidden />
@@ -233,11 +463,17 @@ export function ImportDialog({
           </Button>
           <Button
             type="button"
-            disabled={busy || !file}
+            disabled={locked || !canImport}
             onClick={() => void handleImport()}
           >
             <IconFileImport size={16} stroke={1.75} aria-hidden />
-            <span>{busy ? "Importing…" : "Import"}</span>
+            <span>
+              {locked
+                ? previewBusy
+                  ? "Reading…"
+                  : "Importing…"
+                : "Import"}
+            </span>
           </Button>
         </DialogFooter>
       </DialogContent>
