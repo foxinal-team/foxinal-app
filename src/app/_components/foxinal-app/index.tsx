@@ -10,13 +10,12 @@ import { BrandMark } from "@/components/brand-mark";
 import { Dashboard } from "@/components/dashboard";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
+import { Field, fieldControlProps } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { SecretToggle } from "@/components/ui/secret-input";
 import { useTheme } from "@/hooks/useTheme";
 import { loadInventory } from "@/inventory/store";
-import type { InventoryItem } from "@/inventory/types";
-import { toast } from "@/lib/toast";
+import type { Identity, InventoryItem } from "@/inventory/types";
 import { hasMasterPassword } from "@/security/masterPassword";
 import { loadSecurityPrefs, type SecurityPrefs } from "@/security/prefs";
 import { unlockApp } from "@/security/session";
@@ -30,6 +29,7 @@ export type AppSession = { kind: "local" };
 type UnlockedState = {
   vaultKey: CryptoKey | null;
   items: InventoryItem[];
+  identities: Identity[];
 };
 
 export function FoxinalApp() {
@@ -48,7 +48,8 @@ export function FoxinalApp() {
   const [locked, setLocked] = useState(() => hasMasterPassword());
   const [unlocked, setUnlocked] = useState<UnlockedState | null>(() => {
     if (hasMasterPassword()) return null;
-    return { vaultKey: null, items: loadInventory().items };
+    const loaded = loadInventory();
+    return { vaultKey: null, items: loaded.items, identities: loaded.identities };
   });
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -76,7 +77,11 @@ export function FoxinalApp() {
     if (!enabled) {
       setLocked(false);
       setUnlocked((prev) =>
-        prev ?? { vaultKey: null, items: loadInventory().items },
+        prev ?? {
+          vaultKey: null,
+          items: loadInventory().items,
+          identities: loadInventory().identities,
+        },
       );
     }
   }
@@ -86,7 +91,6 @@ export function FoxinalApp() {
     setError("");
     if (!password) {
       setError("Enter your master password.");
-      toast.error("Enter your master password.");
       return;
     }
 
@@ -95,11 +99,14 @@ export function FoxinalApp() {
       const result = await unlockApp(password);
       if (!result.ok) {
         setError(result.error);
-        toast.error(result.error);
         return;
       }
       setPassword("");
-      setUnlocked({ vaultKey: result.key, items: result.items });
+      setUnlocked({
+        vaultKey: result.key,
+        items: result.items,
+        identities: result.identities,
+      });
       setSecurityEnabled(true);
       setLocked(false);
     } finally {
@@ -109,7 +116,9 @@ export function FoxinalApp() {
 
   function handleVaultKeyChange(key: CryptoKey | null) {
     setUnlocked((prev) =>
-      prev ? { ...prev, vaultKey: key } : { vaultKey: key, items: [] },
+      prev
+        ? { ...prev, vaultKey: key }
+        : { vaultKey: key, items: [], identities: [] },
     );
   }
 
@@ -122,6 +131,7 @@ export function FoxinalApp() {
       <Dashboard
         vaultKey={unlocked.vaultKey}
         initialItems={unlocked.items}
+        initialIdentities={unlocked.identities}
         securityEnabled={securityEnabled}
         securityPrefs={securityPrefs}
         onLock={handleLock}
@@ -175,9 +185,19 @@ export function FoxinalApp() {
             noValidate
             aria-busy={busy || undefined}
           >
-            <div className="flex flex-col gap-1.5 text-left text-[0.8125rem] font-semibold text-ink">
-              <Label htmlFor="master-password">Master password</Label>
-              <span className="flex min-h-11 w-full items-center gap-2.5 rounded-sm border border-line bg-[var(--field-bg)] px-3.5 transition-[border-color,background-color,box-shadow] duration-150 ease-[var(--ease-fox)] hover:bg-[var(--field-bg-hover)] focus-within:border-fox/55 focus-within:bg-[var(--field-bg-focus)] focus-within:shadow-[0_0_0_3px_var(--ring)]">
+            <Field
+              label="Master password"
+              htmlFor="master-password"
+              error={error || undefined}
+              className="text-left"
+            >
+              <span
+                className={
+                  error
+                    ? "flex min-h-11 w-full items-center gap-2.5 rounded-sm border border-destructive bg-[var(--field-bg)] px-3.5 ring-[3px] ring-destructive/20"
+                    : "flex min-h-11 w-full items-center gap-2.5 rounded-sm border border-line bg-[var(--field-bg)] px-3.5 transition-[border-color,background-color,box-shadow] duration-150 ease-[var(--ease-fox)] hover:bg-[var(--field-bg-hover)] focus-within:border-fox/55 focus-within:bg-[var(--field-bg-focus)] focus-within:shadow-[0_0_0_3px_var(--ring)]"
+                }
+              >
                 <IconLock
                   className="shrink-0 text-ink-muted pointer-events-none"
                   size={18}
@@ -192,14 +212,12 @@ export function FoxinalApp() {
                   autoFocus
                   value={password}
                   onChange={(e) => {
-                    setPassword(e.currentTarget.value);
+                    setPassword(e.target.value);
                     if (error) setError("");
                   }}
-                  placeholder="••••••••"
                   disabled={busy}
-                  aria-invalid={error ? true : undefined}
-                  aria-describedby={error ? "master-password-error" : undefined}
                   className="h-auto flex-1 border-0 bg-transparent px-0 py-[0.7rem] font-medium shadow-none focus-visible:border-0 focus-visible:ring-0"
+                  {...fieldControlProps("master-password", error || undefined)}
                 />
                 <SecretToggle
                   visible={passwordVisible}
@@ -207,16 +225,7 @@ export function FoxinalApp() {
                   onToggle={() => setPasswordVisible((v) => !v)}
                 />
               </span>
-              {error ? (
-                <p
-                  id="master-password-error"
-                  role="alert"
-                  className="m-0 text-[0.78rem] font-medium text-destructive"
-                >
-                  {error}
-                </p>
-              ) : null}
-            </div>
+            </Field>
 
             <Button
               type="submit"

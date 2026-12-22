@@ -3,7 +3,7 @@ import { hostSummary } from "@/inventory/types";
 
 export type TerminalSession =
   | { kind: "local" }
-  | { kind: "ssh"; host: HostItem };
+  | { kind: "ssh"; host: HostItem; jump?: HostItem | null };
 
 export type SplitDirection = "vertical" | "horizontal";
 
@@ -190,8 +190,8 @@ export function createLocalTab(): SessionTab {
   };
 }
 
-export function createHostTab(host: HostItem): SessionTab {
-  const leaf = createLeaf({ kind: "ssh", host });
+export function createHostTab(host: HostItem, jump?: HostItem | null): SessionTab {
+  const leaf = createLeaf({ kind: "ssh", host, jump: jump ?? null });
   return {
     id: crypto.randomUUID(),
     session: leaf.session,

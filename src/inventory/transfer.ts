@@ -1,16 +1,17 @@
 import { invoke } from "@tauri-apps/api/core";
-import { normalizeInventoryItems } from "./store";
+import { normalizeIdentities, normalizeInventoryItems } from "./store";
 import {
   createId,
   findItem,
   isDescendantOf,
   nextCopyName,
   siblingNameExists,
+  type Identity,
   type InventoryItem,
 } from "./types";
 
 export const EXPORT_FORMAT = "foxinal-inventory" as const;
-export const EXPORT_VERSION = 1;
+export const EXPORT_VERSION = 2;
 
 export type FoxinalExport = {
   format: typeof EXPORT_FORMAT;
@@ -19,6 +20,7 @@ export type FoxinalExport = {
   scope: "all" | "group";
   groupName?: string;
   items: InventoryItem[];
+  identities?: Identity[];
 };
 
 export type TransferResult =
@@ -36,9 +38,23 @@ function slugify(value: string): string {
   );
 }
 
+function identitiesForItems(
+  items: InventoryItem[],
+  identities: Identity[],
+): Identity[] {
+  const ids = new Set(
+    items
+      .filter((item): item is Extract<InventoryItem, { kind: "host" }> => item.kind === "host")
+      .map((host) => host.identityId)
+      .filter((id): id is string => Boolean(id)),
+  );
+  return identities.filter((identity) => ids.has(identity.id));
+}
+
 export function buildExportPayload(
   items: InventoryItem[],
   scopeParentId: string | null,
+  identities: Identity[] = [],
 ): FoxinalExport {
   const exported =
     scopeParentId === null
@@ -64,6 +80,10 @@ export function buildExportPayload(
     groupName:
       group && group.kind === "group" ? group.name : undefined,
     items: remapped,
+    identities:
+      scopeParentId === null
+        ? identities
+        : identitiesForItems(remapped, identities),
   };
 }
 
@@ -76,6 +96,7 @@ export function buildExportPayload(
 export function buildItemExportPayload(
   items: InventoryItem[],
   itemId: string,
+  identities: Identity[] = [],
 ): FoxinalExport {
   const target = findItem(items, itemId);
   if (!target) {
@@ -96,6 +117,7 @@ export function buildItemExportPayload(
       scope: "group",
       groupName: target.name,
       items: [{ ...target, parentId: null }],
+      identities: identitiesForItems([target], identities),
     };
   }
 
@@ -110,6 +132,10 @@ export function buildItemExportPayload(
     scope: "group",
     groupName: target.name,
     items: [{ ...target, parentId: null }, ...descendants],
+    identities: identitiesForItems(
+      [{ ...target, parentId: null }, ...descendants],
+      identities,
+    ),
   };
 }
 
@@ -196,6 +222,7 @@ function resolveImportName(
 
 export function parseExportPayload(raw: unknown): TransferResult & {
   items?: InventoryItem[];
+  identities?: Identity[];
 } {
   if (!raw || typeof raw !== "object") {
     return { ok: false, error: "Invalid file: expected a JSON object." };
@@ -208,7 +235,7 @@ export function parseExportPayload(raw: unknown): TransferResult & {
       error: "Invalid file: not a foxinal inventory export.",
     };
   }
-  if (data.version !== EXPORT_VERSION) {
+  if (data.version !== 1 && data.version !== EXPORT_VERSION) {
     return { ok: false, error: "Unsupported export version." };
   }
   if (!Array.isArray(data.items)) {
@@ -220,7 +247,12 @@ export function parseExportPayload(raw: unknown): TransferResult & {
     return { ok: false, error: "No valid groups or hosts found in the file." };
   }
 
-  return { ok: true, count: items.length, items };
+  return {
+    ok: true,
+    count: items.length,
+    items,
+    identities: normalizeIdentities(data.identities),
+  };
 }
 
 /** Merge exported items under `targetParentId` (null = inventory root). */
@@ -228,6 +260,7 @@ export function mergeImportedItems(
   existing: InventoryItem[],
   incoming: InventoryItem[],
   targetParentId: string | null,
+  identityIdMap: Map<string, string> = new Map(),
 ): TransferResult & { items?: InventoryItem[] } {
   if (incoming.length === 0) {
     return { ok: false, error: "The file has nothing to import." };
@@ -264,17 +297,27 @@ export function mergeImportedItems(
         name,
         parentId: mappedParent,
         createdAt: Date.now(),
+        identityId: item.identityId
+          ? (identityIdMap.get(item.identityId) ?? item.identityId)
+          : item.identityId,
+        jumpHostId: item.jumpHostId ?? null,
       });
     }
     imported += 1;
   }
 
-  return { ok: true, count: imported, items: next };
+  const remapped = next.map((item) => {
+    if (item.kind !== "host" || !item.jumpHostId) return item;
+    const mapped = idMap.get(item.jumpHostId);
+    return mapped ? { ...item, jumpHostId: mapped } : item;
+  });
+
+  return { ok: true, count: imported, items: remapped };
 }
 
 export async function readExportFile(
   file: File,
-): Promise<TransferResult & { items?: InventoryItem[] }> {
+): Promise<TransferResult & { items?: InventoryItem[]; identities?: Identity[] }> {
   let text: string;
   try {
     text = await file.text();
@@ -292,7 +335,7 @@ export async function readExportFile(
 /** Read + parse an export from a filesystem path (Tauri dialog / drag-drop). */
 export async function readExportPath(
   path: string,
-): Promise<TransferResult & { items?: InventoryItem[] }> {
+): Promise<TransferResult & { items?: InventoryItem[]; identities?: Identity[] }> {
   let text: string;
   try {
     text = await invoke<string>("read_text_file", { path });

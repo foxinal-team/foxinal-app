@@ -1,8 +1,10 @@
 import * as React from "react";
 
+import { useFieldControl } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
+  const fieldProps = useFieldControl(props);
   return (
     <textarea
       data-slot="textarea"
@@ -15,7 +17,7 @@ function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
         "md:text-sm",
         className,
       )}
-      {...props}
+      {...fieldProps}
     />
   );
 }

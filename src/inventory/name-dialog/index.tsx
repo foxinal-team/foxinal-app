@@ -8,9 +8,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Field, fieldControlProps } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { toast } from "@/lib/toast";
 import type { SaveResult } from "@/inventory/useInventory";
 import {
   type FormEvent,
@@ -87,7 +86,6 @@ export function NameDialog({
     if (locked) return;
     if (!name.trim()) {
       setError(emptyError);
-      toast.error(emptyError);
       return;
     }
     setSubmitting(true);
@@ -100,14 +98,12 @@ export function NameDialog({
       if (!result.ok) {
         const msg = result.error || saveError;
         setError(msg);
-        toast.error(msg);
         return;
       }
       onClose();
     } catch (err) {
       const msg = err instanceof Error ? err.message : saveError;
       setError(msg);
-      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -129,24 +125,28 @@ export function NameDialog({
           </div>
         </DialogHeader>
 
-        <form className="flex flex-col gap-3.5" onSubmit={(e) => void handleSubmit(e)}>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="item-name" className="text-[0.78rem] font-semibold">
-              Name
-            </Label>
+        <form
+          className="flex min-w-0 flex-col gap-4"
+          onSubmit={(e) => void handleSubmit(e)}
+          noValidate
+        >
+          <Field label="Name" htmlFor="item-name" error={error || undefined}>
             <Input
               ref={inputRef}
               id="item-name"
               name="item-name"
               type="text"
               value={name}
-              onChange={(e) => setName(e.currentTarget.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (error) setError("");
+              }}
               placeholder={placeholder}
               autoComplete="off"
               disabled={locked}
-              aria-invalid={error ? true : undefined}
+              {...fieldControlProps("item-name", error || undefined)}
             />
-          </div>
+          </Field>
 
           <DialogFooter className="mt-1">
             <Button

@@ -16,6 +16,16 @@ import { useLockGuards } from "@/hooks/useLockGuards";
 import type { Theme } from "@/hooks/useTheme";
 import { ConfirmDeleteDialog } from "@/inventory/confirm-delete-dialog";
 import { HostDialog } from "@/inventory/host-dialog";
+import { IdentitiesView } from "@/inventory/identities-view";
+import { IdentityDialog } from "@/inventory/identity-dialog";
+import { resolveHostForConnect } from "@/inventory/connect";
+import { TunnelsView } from "@/tunnels/tunnels-view";
+import {
+  buildLastSessionSnapshot,
+  loadLastSession,
+  restoreSessionTabs,
+  saveLastSession,
+} from "@/lib/last-session";
 import { ImportDialog } from "@/inventory/import-dialog";
 import { MoveToDialog } from "@/inventory/move-to-dialog";
 import { NameDialog } from "@/inventory/name-dialog";
@@ -44,6 +54,7 @@ import {
   type GroupItem,
   type HostInput,
   type HostItem,
+  type Identity,
   type InventoryItem,
 } from "@/inventory/types";
 import { useInventory, type SaveResult } from "@/inventory/useInventory";
@@ -82,6 +93,7 @@ const SftpView = dynamic(
 type DashboardProps = {
   vaultKey: CryptoKey | null;
   initialItems: InventoryItem[];
+  initialIdentities?: Identity[];
   securityEnabled: boolean;
   securityPrefs: SecurityPrefs;
   onLock: () => void;
@@ -106,6 +118,7 @@ function unwrapSave(
 export function Dashboard({
   vaultKey,
   initialItems,
+  initialIdentities,
   securityEnabled,
   securityPrefs,
   onLock,
@@ -130,12 +143,25 @@ export function Dashboard({
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sftpDialogOpen, setSftpDialogOpen] = useState(false);
+  const [tunnelsDialogOpen, setTunnelsDialogOpen] = useState(false);
   const [updatePrompt, setUpdatePrompt] = useState<LatestRelease | null>(null);
   const [sftpMounted, setSftpMounted] = useState(false);
   const [pendingSftpHost, setPendingSftpHost] = useState<{
     host: HostItem;
     nonce: number;
   } | null>(null);
+  const [pendingSftpRestore, setPendingSftpRestore] = useState<{
+    leftHostId: string | null;
+    rightHostId: string | null;
+    nonce: number;
+  } | null>(null);
+  const [sftpLeftHostId, setSftpLeftHostId] = useState<string | null>(null);
+  const [sftpRightHostId, setSftpRightHostId] = useState<string | null>(null);
+  const [activeSftpHost, setActiveSftpHost] = useState<HostItem | null>(null);
+  const [identityDialog, setIdentityDialog] = useState<Identity | "new" | null>(null);
+  const [deleteIdentity, setDeleteIdentity] = useState<Identity | null>(null);
+  const restoredSessionRef = useRef(false);
+  const [sessionReady, setSessionReady] = useState(false);
   const [terminalPrefs, setTerminalPrefs] = useState<TerminalPrefs>(() => loadTerminalPrefs());
   const [connectionPrefs, setConnectionPrefs] = useState<ConnectionPrefs>(
     () => loadConnectionPrefs(),
@@ -146,6 +172,7 @@ export function Dashboard({
 
   const {
     items,
+    identities,
     currentGroupId,
     currentGroup,
     currentChildren,
@@ -159,10 +186,14 @@ export function Dashboard({
     deleteHost,
     moveItems,
     replaceItems,
+    replaceIdentities,
+    createIdentity,
+    updateIdentity,
+    deleteIdentity: removeIdentity,
     openGroup,
     goToRoot,
     goToGroup,
-  } = useInventory(vaultKey, initialItems);
+  } = useInventory(vaultKey, initialItems, initialIdentities);
 
   const activateSessionView = useCallback(() => setView("session"), []);
   const returnToDashboard = useCallback(() => setView("dashboard"), []);
@@ -209,6 +240,7 @@ export function Dashboard({
     detachedTabIds,
     openLocalTerminal,
     connectToHost,
+    restoreTabs,
     selectTab,
     closeTab,
     handleDetachTab,
@@ -219,6 +251,102 @@ export function Dashboard({
     handleUpdateSplitRatio,
     handleSetActivePane,
   } = useSessionTabs(activateSessionView, returnToDashboard);
+
+  const connectResolvedHost = useCallback(
+    (host: HostItem) => {
+      const resolved = resolveHostForConnect(host, items, identities);
+      if (!resolved.ok) {
+        toast.error(resolved.error);
+        return;
+      }
+      connectToHost(resolved.value.host, resolved.value.jump);
+    },
+    [connectToHost, identities, items],
+  );
+
+  const openSftpResolvedHost = useCallback(
+    (host: HostItem) => {
+      const resolved = resolveHostForConnect(host, items, identities);
+      if (!resolved.ok) {
+        toast.error(resolved.error);
+        return;
+      }
+      setSftpMounted(true);
+      setView("sftp");
+      setPendingSftpHost({ host: resolved.value.host, nonce: Date.now() });
+    },
+    [identities, items],
+  );
+
+  const splitResolvedPane = useCallback(
+    (
+      tabId: string,
+      targetPaneId: string,
+      direction: Parameters<typeof handleSplitPane>[2],
+      session: Parameters<typeof handleSplitPane>[3],
+    ) => {
+      if (session.kind !== "ssh") {
+        handleSplitPane(tabId, targetPaneId, direction, session);
+        return;
+      }
+      const resolved = resolveHostForConnect(session.host, items, identities);
+      if (!resolved.ok) {
+        toast.error(resolved.error);
+        return;
+      }
+      handleSplitPane(tabId, targetPaneId, direction, {
+        kind: "ssh",
+        host: resolved.value.host,
+        jump: resolved.value.jump,
+      });
+    },
+    [handleSplitPane, identities, items],
+  );
+
+  useEffect(() => {
+    if (restoredSessionRef.current) return;
+    restoredSessionRef.current = true;
+    if (!connectionPrefs.restoreLastSession) {
+      setSessionReady(true);
+      return;
+    }
+    const snapshot = loadLastSession();
+    if (!snapshot) {
+      setSessionReady(true);
+      return;
+    }
+    const restored = restoreSessionTabs(snapshot, items, identities);
+    if (restored.tabs.length > 0) {
+      restoreTabs(restored.tabs, restored.activeTabId);
+    }
+    if (snapshot.sftpLeftHostId || snapshot.sftpRightHostId) {
+      setSftpMounted(true);
+      setPendingSftpRestore({
+        leftHostId: snapshot.sftpLeftHostId,
+        rightHostId: snapshot.sftpRightHostId,
+        nonce: Date.now(),
+      });
+    }
+    if (snapshot.view === "sftp" || snapshot.view === "tunnels" || snapshot.view === "keys") {
+      setView(snapshot.view);
+    } else if (restored.tabs.length > 0 && snapshot.view === "session") {
+      setView("session");
+    }
+    setSessionReady(true);
+  }, [connectionPrefs.restoreLastSession, identities, items, restoreTabs]);
+
+  useEffect(() => {
+    if (!sessionReady) return;
+    saveLastSession(
+      buildLastSessionSnapshot({
+        view,
+        activeTabId,
+        tabs,
+        sftpLeftHostId,
+        sftpRightHostId,
+      }),
+    );
+  }, [sessionReady, view, activeTabId, tabs, sftpLeftHostId, sftpRightHostId]);
 
   // Global keyboard shortcuts (Cmd+K palette, Cmd+, settings, Cmd+L lock, Cmd+T new local tab)
   useEffect(() => {
@@ -340,6 +468,7 @@ export function Dashboard({
     deleteTarget !== null ||
     updatePrompt !== null ||
     sftpDialogOpen ||
+    tunnelsDialogOpen ||
     commandPaletteOpen;
 
   useEffect(() => {
@@ -536,7 +665,7 @@ export function Dashboard({
   }
 
   async function handleExport() {
-    const payload = buildExportPayload(items, currentGroupId);
+    const payload = buildExportPayload(items, currentGroupId, identities);
     if (payload.items.length === 0) {
       toast.warning(
         currentGroup
@@ -554,7 +683,7 @@ export function Dashboard({
   }
 
   async function handleExportItem(item: InventoryItem) {
-    const payload = buildItemExportPayload(items, item.id);
+    const payload = buildItemExportPayload(items, item.id, identities);
     if (payload.items.length === 0) return;
 
     const filename = exportFilename(item.id, item.name);
@@ -574,12 +703,35 @@ export function Dashboard({
         return;
       }
 
-      const merged = mergeImportedItems(items, parsed.items, currentGroupId);
+      const identityIdMap = new Map<string, string>();
+      const nextIdentities = [...identities];
+      for (const identity of parsed.identities ?? []) {
+        const existingIdentity = nextIdentities.find(
+          (item) =>
+            item.id === identity.id ||
+            item.name.trim().toLowerCase() === identity.name.trim().toLowerCase(),
+        );
+        if (existingIdentity) {
+          identityIdMap.set(identity.id, existingIdentity.id);
+          continue;
+        }
+        const newId = crypto.randomUUID();
+        identityIdMap.set(identity.id, newId);
+        nextIdentities.push({ ...identity, id: newId });
+      }
+
+      const merged = mergeImportedItems(
+        items,
+        parsed.items,
+        currentGroupId,
+        identityIdMap,
+      );
       if (!merged.ok || !merged.items) {
         toast.error(!merged.ok ? merged.error : "Could not import items.");
         return;
       }
 
+      replaceIdentities(nextIdentities);
       replaceItems(merged.items);
       setImportOpen(false);
       toast.success(
@@ -595,7 +747,7 @@ export function Dashboard({
   async function handleImportSsh(selected: SshImportCandidate[]) {
     setImportBusy(true);
     try {
-      const incoming = buildSshImportItems(selected);
+      const incoming = buildSshImportItems(selected, items);
       const merged = mergeImportedItems(items, incoming, currentGroupId);
       if (!merged.ok || !merged.items) {
         toast.error(!merged.ok ? merged.error : "Could not import SSH hosts.");
@@ -627,6 +779,18 @@ export function Dashboard({
         securityEnabled={securityEnabled}
         onSelectView={setView}
         onOpenLocalTerminal={openLocalTerminal}
+        onOpenSftpForHost={
+          activeTab?.session.kind === "ssh"
+            ? () => {
+                if (activeTab.session.kind === "ssh") {
+                  openSftpResolvedHost(activeTab.session.host);
+                }
+              }
+            : undefined
+        }
+        onOpenSshForHost={
+          activeSftpHost ? () => connectResolvedHost(activeSftpHost) : undefined
+        }
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         onCycleTheme={onCycleTheme}
@@ -647,11 +811,11 @@ export function Dashboard({
           onSelectTab={selectTab}
           onCloseTab={closeTab}
           onOpenLocalTerminal={openLocalTerminal}
-          onConnectHost={connectToHost}
+          onConnectHost={connectResolvedHost}
           onDetachTab={handleDetachTab}
           onReattachTab={handleReattachTab}
           onFocusDetachedTab={handleFocusDetachedTab}
-          onSplitPane={handleSplitPane}
+          onSplitPane={splitResolvedPane}
           onClosePane={handleClosePane}
           onSetActivePane={handleSetActivePane}
           onUpdateSplitRatio={handleUpdateSplitRatio}
@@ -674,12 +838,8 @@ export function Dashboard({
               onClearSelection: clearSelection,
               onOpenGroup: openGroup,
               onRenameGroup: setRenameGroupTarget,
-              onConnectHost: connectToHost,
-              onOpenSftpHost: (host) => {
-                setSftpMounted(true);
-                setView("sftp");
-                setPendingSftpHost({ host, nonce: Date.now() });
-              },
+              onConnectHost: connectResolvedHost,
+              onOpenSftpHost: openSftpResolvedHost,
               onDuplicateHost: (host) =>
                 setDuplicateHostInput(buildDuplicateHostInput(host)),
               onEditHost: setEditHostTarget,
@@ -728,11 +888,35 @@ export function Dashboard({
           >
             <SftpView
               items={items}
+              identities={identities}
               appTheme={theme}
               pendingSftpHost={pendingSftpHost}
+              pendingRestore={pendingSftpRestore}
               onBlockingDialogChange={setSftpDialogOpen}
+              onActiveRemoteHostChange={setActiveSftpHost}
+              onPaneHostsChange={(leftId, rightId) => {
+                setSftpLeftHostId(leftId);
+                setSftpRightHostId(rightId);
+              }}
             />
           </div>
+        ) : null}
+
+        {view === "tunnels" ? (
+          <TunnelsView
+            items={items}
+            identities={identities}
+            onBlockingDialogChange={setTunnelsDialogOpen}
+          />
+        ) : null}
+
+        {view === "keys" ? (
+          <IdentitiesView
+            identities={identities}
+            onCreate={() => setIdentityDialog("new")}
+            onEdit={(identity) => setIdentityDialog(identity)}
+            onDelete={setDeleteIdentity}
+          />
         ) : null}
       </div>
 
@@ -787,6 +971,8 @@ export function Dashboard({
         open={createHostOpen}
         mode="create"
         parentLabel={parentLabel}
+        identities={identities}
+        hosts={allSavedHosts}
         onClose={() => setCreateHostOpen(false)}
         onSubmit={(input) => unwrapSave(createHost(input), "Could not save host.")}
       />
@@ -796,6 +982,8 @@ export function Dashboard({
         mode="duplicate"
         parentLabel={parentLabel}
         initialValues={duplicateHostInput}
+        identities={identities}
+        hosts={allSavedHosts}
         onClose={() => setDuplicateHostInput(null)}
         onSubmit={(input) => unwrapSave(createHost(input), "Could not duplicate host.")}
       />
@@ -805,12 +993,40 @@ export function Dashboard({
         mode="edit"
         parentLabel={parentLabel}
         initialHost={editHostTarget}
+        identities={identities}
+        hosts={allSavedHosts}
         onClose={() => setEditHostTarget(null)}
         onSubmit={(input) =>
           editHostTarget
             ? unwrapSave(updateHost(editHostTarget.id, input), "Could not save host.")
             : { ok: false, error: "Could not save host." }
         }
+      />
+
+      <IdentityDialog
+        open={identityDialog !== null}
+        identity={identityDialog && identityDialog !== "new" ? identityDialog : null}
+        onClose={() => setIdentityDialog(null)}
+        onSubmit={(input) =>
+          identityDialog && identityDialog !== "new"
+            ? unwrapSave(updateIdentity(identityDialog.id, input), "Could not save identity.")
+            : unwrapSave(createIdentity(input), "Could not save identity.")
+        }
+      />
+
+      <ConfirmDeleteDialog
+        open={deleteIdentity !== null}
+        title="Delete identity"
+        message={`Delete “${deleteIdentity?.name ?? ""}”? Hosts using it keep their last copied credentials.`}
+        onClose={() => setDeleteIdentity(null)}
+        onConfirm={() => {
+          if (!deleteIdentity) return;
+          removeIdentity(deleteIdentity.id);
+          setDeleteIdentity(null);
+        }}
+        icon={<IconTrash size={22} stroke={1.75} aria-hidden />}
+        confirmIcon={<IconTrash size={16} stroke={1.75} aria-hidden />}
+        cancelIcon={<IconX size={16} stroke={1.75} aria-hidden />}
       />
 
       <MoveToDialog
@@ -848,6 +1064,7 @@ export function Dashboard({
           terminalPrefs={terminalPrefs}
           connectionPrefs={connectionPrefs}
           inventoryItems={items}
+          inventoryIdentities={identities}
           securityEnabled={securityEnabled}
           securityPrefs={securityPrefs}
           onChangeTerminalPrefs={handleTerminalPrefsChange}
@@ -883,12 +1100,8 @@ export function Dashboard({
         tabs={tabs}
         activeTabId={activeTabId}
         onSelectTab={selectTab}
-        onConnectHost={connectToHost}
-        onOpenSftpHost={(host) => {
-          setSftpMounted(true);
-          setView("sftp");
-          setPendingSftpHost({ host, nonce: Date.now() });
-        }}
+        onConnectHost={connectResolvedHost}
+        onOpenSftpHost={openSftpResolvedHost}
         onOpenLocalTerminal={openLocalTerminal}
         onOpenView={(v) => {
           setView(v);

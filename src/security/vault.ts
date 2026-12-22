@@ -4,7 +4,7 @@ import {
   type InventoryItem,
   type InventoryState,
 } from "@/inventory/types";
-import { normalizeInventoryItems } from "@/inventory/store";
+import { normalizeInventoryState } from "@/inventory/store";
 import { base64ToBytes, bytesToBase64 } from "./masterPassword";
 
 export const INVENTORY_VAULT_KEY = "foxinal-inventory-vault";
@@ -49,8 +49,7 @@ export async function decryptInventory(
     ciphertext,
   );
   const parsed = JSON.parse(new TextDecoder().decode(decrypted)) as InventoryState;
-  if (!parsed || !Array.isArray(parsed.items)) return emptyInventory();
-  return { items: normalizeInventoryItems(parsed.items) };
+  return normalizeInventoryState(parsed);
 }
 
 export function readVaultRecord(): InventoryVault | null {
@@ -95,9 +94,7 @@ export async function loadInventoryState(
       const raw = localStorage.getItem(INVENTORY_STORAGE_KEY);
       if (!raw) return emptyInventory();
       try {
-        const parsed = JSON.parse(raw) as InventoryState;
-        if (!parsed || !Array.isArray(parsed.items)) return emptyInventory();
-        return { items: normalizeInventoryItems(parsed.items) };
+        return normalizeInventoryState(JSON.parse(raw));
       } catch {
         return emptyInventory();
       }
@@ -112,9 +109,7 @@ export async function loadInventoryState(
   const raw = localStorage.getItem(INVENTORY_STORAGE_KEY);
   if (!raw) return emptyInventory();
   try {
-    const parsed = JSON.parse(raw) as InventoryState;
-    if (!parsed || !Array.isArray(parsed.items)) return emptyInventory();
-    return { items: normalizeInventoryItems(parsed.items) };
+    return normalizeInventoryState(JSON.parse(raw));
   } catch {
     return emptyInventory();
   }
@@ -134,12 +129,20 @@ export async function saveInventoryState(
 }
 
 export async function migrateToEncrypted(
-  items: InventoryItem[],
+  state: InventoryState | InventoryItem[],
   key: CryptoKey,
 ): Promise<void> {
-  await saveInventoryState({ items }, key);
+  const next = Array.isArray(state)
+    ? { items: state, identities: [] }
+    : state;
+  await saveInventoryState(next, key);
 }
 
-export async function migrateToPlaintext(items: InventoryItem[]): Promise<void> {
-  await saveInventoryState({ items }, null);
+export async function migrateToPlaintext(
+  state: InventoryState | InventoryItem[],
+): Promise<void> {
+  const next = Array.isArray(state)
+    ? { items: state, identities: [] }
+    : state;
+  await saveInventoryState(next, null);
 }

@@ -1,8 +1,10 @@
 import * as React from "react"
 
+import { useFieldControl } from "@/components/ui/field"
 import { cn } from "@/lib/utils"
 
 function Input({ className, type, ref, ...props }: React.ComponentProps<"input">) {
+  const fieldProps = useFieldControl(props)
   return (
     <input
       type={type}
@@ -18,7 +20,7 @@ function Input({ className, type, ref, ...props }: React.ComponentProps<"input">
         className
       )}
       ref={ref}
-      {...props}
+      {...fieldProps}
     />
   )
 }

@@ -1,6 +1,6 @@
 ---
 description: Folder-per-component placement, reuse shared UI, size limits
-globs: src/app/**/*.tsx,src/components/**/*.tsx,!src/components/ui/**,!src/app/**/page.tsx,!src/app/**/layout.tsx,!src/app/**/not-found.tsx,!src/app/**/error.tsx
+globs: src/**/*.tsx,!src/components/ui/**,!src/app/**/page.tsx,!src/app/**/layout.tsx,!src/app/**/not-found.tsx,!src/app/**/error.tsx
 alwaysApply: false
 ---
 
@@ -19,11 +19,15 @@ Before writing new markup for a view/feature:
 
 - Rebuild buttons, inputs, cards, headers, dialogs, or layout chrome from scratch while a shared/UI component already exists.
 - Hand-roll primitives that shadcn/Radix (`src/components/ui/*`) already covers.
+- Put a native `<select>` in forms. Dropdowns use `@/components/ui/select` (`Select` / `SelectTrigger` / `SelectContent` / `SelectItem`), same as Settings.
+- Hand-roll labeled inputs with ad-hoc error banners. Wrap each control in `@/components/ui/field` (`Field` / `FieldGroup`) so validation copy sits **under** the field.
+- Field explanations that need more than a short `hint`: use `Field` / `FieldGroup` `help` (or `@/components/field-help`) — a ? control that opens the shared popover. Do not hand-roll a second info popover next to labels.
 
 ### Do
 
 - Prefer composition: view = shared building blocks + thin orchestrator glue.
 - Add props for labels, icons, density, `className`, children/slots, and optional sections.
+- Form submit: `noValidate`, set per-field errors, and render them via `Field error=`. Keep toasts for persistence failures that are not tied to one field.
 
 ## Folder-per-component
 

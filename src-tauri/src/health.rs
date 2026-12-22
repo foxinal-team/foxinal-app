@@ -1,6 +1,5 @@
-use crate::sftp::{establish_session, exec_stdout, SessionAuth};
+use crate::sftp::{build_session_auth, establish_session, exec_stdout, jump_tuple, EstablishedSession};
 use serde::Serialize;
-use ssh2::Session;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use tauri::State;
@@ -10,7 +9,7 @@ const HEALTH_PROBE_CMD: &str = "sh -c 'echo \"===OS===\"; (grep -m1 \"^PRETTY_NA
 
 #[derive(Default)]
 pub struct HealthState {
-    sessions: Mutex<HashMap<String, Session>>,
+    sessions: Mutex<HashMap<String, EstablishedSession>>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -296,13 +295,13 @@ pub async fn host_health_snapshot(
     auth_method: String,
     password: String,
     private_key: String,
+    jump_address: Option<String>,
+    jump_port: Option<u16>,
+    jump_username: Option<String>,
+    jump_auth_method: Option<String>,
+    jump_password: Option<String>,
+    jump_private_key: Option<String>,
 ) -> Result<HostHealthSnapshot, String> {
-    let address = address.trim().to_string();
-    let username = username.trim().to_string();
-    if address.is_empty() || username.is_empty() || port == 0 {
-        return Err("Invalid SSH host configuration.".into());
-    }
-
     let existing = {
         let mut map = state
             .sessions
@@ -312,16 +311,23 @@ pub async fn host_health_snapshot(
     };
 
     let known_hosts_path = crate::app_known_hosts_path(&app)?;
-    let auth = SessionAuth {
-        address: address.clone(),
+    let auth = build_session_auth(
+        address,
         port,
-        username: username.clone(),
+        username,
         auth_method,
         password,
         private_key,
-        endpoint: format!("{username}@{address}:{port}"),
         known_hosts_path,
-    };
+        jump_tuple(
+            jump_address,
+            jump_port,
+            jump_username,
+            jump_auth_method,
+            jump_password,
+            jump_private_key,
+        ),
+    )?;
 
     let (session, raw_output) = tauri::async_runtime::spawn_blocking(move || {
         if let Some(sess) = existing {
@@ -331,7 +337,7 @@ pub async fn host_health_snapshot(
         }
         let sess = establish_session(&auth)?;
         let out = exec_stdout(&sess, HEALTH_PROBE_CMD)?;
-        Ok::<(Session, String), String>((sess, out))
+        Ok::<(EstablishedSession, String), String>((sess, out))
     })
     .await
     .map_err(|e| format!("Health probe task failed: {e}"))??;

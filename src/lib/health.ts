@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { HostItem } from "@/inventory/types";
+import { jumpInvokeFields } from "@/inventory/connect";
 
 export type HostHealthSnapshot = {
   osLabel: string | null;
@@ -20,6 +21,7 @@ export type HealthSeverity = "normal" | "warn" | "critical";
 export function fetchHostHealthSnapshot(
   sessionId: string,
   host: HostItem,
+  jump?: HostItem | null,
 ): Promise<HostHealthSnapshot> {
   return invoke<HostHealthSnapshot>("host_health_snapshot", {
     sessionId,
@@ -29,6 +31,7 @@ export function fetchHostHealthSnapshot(
     authMethod: host.authMethod,
     password: host.password,
     privateKey: host.privateKey,
+    ...jumpInvokeFields(jump ?? null),
   });
 }
 

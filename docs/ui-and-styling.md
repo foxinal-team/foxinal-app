@@ -41,7 +41,8 @@ Defined in `src/index.css` — include `fox` / `fox-bright` / `fox-deep`, `ink` 
    - `Cmd/Ctrl+W` (macOS) / `Ctrl+Shift+W` (Linux/Windows) — Close pane/tab
    - Inventory cards: **double-click** or **Enter/Space** to open/connect
 3. **Responsive Density**: Keep spacing compact for power users; prefer hit targets ≥ ~28px on primary chrome controls.
-4. **Shared UI**: `Atmosphere`, `ThemeToggle` (explicit Light/Dark/System menu), `DialogIcon`, `ConnectionOverlay`, `BrandMark`
+4. **Shared UI**: `Atmosphere`, `ThemeToggle` (explicit Light/Dark/System menu), `DialogIcon`, `ConnectionOverlay`, `BrandMark`, `Field` / `FieldGroup` (`src/components/ui/field.tsx`)
+5. **Forms**: wrap each labeled control in `Field`. Show validation errors under the field (`error` prop). Use `noValidate` on `<form>` so native bubbles do not replace Field errors. Toasts stay for save/network failures that are not a single-field issue.
 
 ---
 

@@ -44,7 +44,7 @@ describe("Vault Security Module (Hardened Cryptographic Invariant Tests)", () =>
 
   describe("encryptInventory & decryptInventory (Cryptographic Guarantees)", () => {
     it("round-trips inventory encryption and decryption cleanly with 100% property fidelity", async () => {
-      const state: InventoryState = { items: [mockHost] };
+      const state: InventoryState = { items: [mockHost], identities: [] };
       const vault = await encryptInventory(state, testKey);
 
       expect(vault.version).toBe(1);
@@ -61,7 +61,7 @@ describe("Vault Security Module (Hardened Cryptographic Invariant Tests)", () =>
     });
 
     it("ensures semantic security (IND-CPA): encrypting same plaintext twice yields unique IV and ciphertext", async () => {
-      const state: InventoryState = { items: [mockHost] };
+      const state: InventoryState = { items: [mockHost], identities: [] };
       const vault1 = await encryptInventory(state, testKey);
       const vault2 = await encryptInventory(state, testKey);
 
@@ -71,7 +71,7 @@ describe("Vault Security Module (Hardened Cryptographic Invariant Tests)", () =>
     });
 
     it("fails decryption when presented with an incorrect key", async () => {
-      const state: InventoryState = { items: [mockHost] };
+      const state: InventoryState = { items: [mockHost], identities: [] };
       const vault = await encryptInventory(state, testKey);
 
       const wrongBits = new Uint8Array(32).fill(99);
@@ -81,7 +81,7 @@ describe("Vault Security Module (Hardened Cryptographic Invariant Tests)", () =>
     });
 
     it("fails decryption when ciphertext is tampered (AES-GCM Authentication Tag verification)", async () => {
-      const state: InventoryState = { items: [mockHost] };
+      const state: InventoryState = { items: [mockHost], identities: [] };
       const vault = await encryptInventory(state, testKey);
 
       // Mutate 1 character in ciphertext
@@ -93,7 +93,7 @@ describe("Vault Security Module (Hardened Cryptographic Invariant Tests)", () =>
     });
 
     it("fails decryption when IV is tampered", async () => {
-      const state: InventoryState = { items: [mockHost] };
+      const state: InventoryState = { items: [mockHost], identities: [] };
       const vault = await encryptInventory(state, testKey);
 
       const tamperedIv = vault.iv.slice(0, -2) + "ZZ";
@@ -108,10 +108,10 @@ describe("Vault Security Module (Hardened Cryptographic Invariant Tests)", () =>
       expect(hasEncryptedInventory()).toBe(false);
       expect(readVaultRecord()).toBeNull();
 
-      localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify({ items: [mockHost] }));
+      localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify({ items: [mockHost], identities: [] }));
       expect(localStorage.getItem(INVENTORY_STORAGE_KEY)).not.toBeNull();
 
-      const vault = await encryptInventory({ items: [] }, testKey);
+      const vault = await encryptInventory({ items: [], identities: [] }, testKey);
       writeVaultRecord(vault);
 
       expect(hasEncryptedInventory()).toBe(true);
@@ -147,7 +147,7 @@ describe("Vault Security Module (Hardened Cryptographic Invariant Tests)", () =>
 
   describe("loadInventoryState & saveInventoryState", () => {
     it("loads and saves plaintext inventory when key is null", async () => {
-      const state: InventoryState = { items: [mockHost] };
+      const state: InventoryState = { items: [mockHost], identities: [] };
       await saveInventoryState(state, null);
 
       expect(hasEncryptedInventory()).toBe(false);
@@ -157,7 +157,7 @@ describe("Vault Security Module (Hardened Cryptographic Invariant Tests)", () =>
     });
 
     it("loads and saves encrypted inventory when key is provided", async () => {
-      const state: InventoryState = { items: [mockHost] };
+      const state: InventoryState = { items: [mockHost], identities: [] };
       await saveInventoryState(state, testKey);
 
       expect(hasEncryptedInventory()).toBe(true);
@@ -168,7 +168,7 @@ describe("Vault Security Module (Hardened Cryptographic Invariant Tests)", () =>
 
     it("falls back to plaintext if master password key provided but no encrypted vault exists yet", async () => {
       // User set master password but vault hasn't been saved yet
-      localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify({ items: [mockHost] }));
+      localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify({ items: [mockHost], identities: [] }));
       expect(hasEncryptedInventory()).toBe(false);
 
       const loaded = await loadInventoryState(testKey);
@@ -201,7 +201,7 @@ describe("Vault Security Module (Hardened Cryptographic Invariant Tests)", () =>
 
   describe("migration helpers", () => {
     it("migrates from plaintext to encrypted and back cleanly without data loss", async () => {
-      await saveInventoryState({ items: [mockHost] }, null);
+      await saveInventoryState({ items: [mockHost], identities: [] }, null);
       expect(hasEncryptedInventory()).toBe(false);
 
       await migrateToEncrypted([mockHost], testKey);

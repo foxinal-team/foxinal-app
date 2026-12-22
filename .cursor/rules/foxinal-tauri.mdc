@@ -31,7 +31,8 @@ SSH connection manager (in progress). Local-first dashboard (nested groups + SSH
 
 ## UI components
 
-- shadcn primitives in `src/components/ui/*` (`Button`, `Dialog`, `Input`, `Label`, `Tabs`, `Switch`, `Select`, `Slider`, `Separator`, `Textarea`, `Progress`, `Spinner`, `Checkbox`, `ScrollArea`, `ContextMenu`, `Popover`)
+- shadcn primitives in `src/components/ui/*` (`Button`, `Dialog`, `Input`, `Label`, `Field`, `Tabs`, `Switch`, `Select`, `Slider`, `Separator`, `Textarea`, `Progress`, `Spinner`, `Checkbox`, `ScrollArea`, `ContextMenu`, `Popover`)
+- Forms: wrap controls in `Field` / `FieldGroup` (`src/components/ui/field.tsx`). Put validation errors under the field; `Input` / `Textarea` / `SelectTrigger` pick up `aria-invalid` from Field context.
 - Dialog sizes: `default` | `wide` | `settings`; glass styles; `showCloseButton` defaults false
 - Loading: `Spinner`, `Progress` (`indeterminate`), shared `ConnectionOverlay` (SSH/SFTP connect + error)
 - **Toasts:** Sonner (`src/components/ui/sonner.tsx` + `<Toaster />` in `main.tsx`); helpers in `src/lib/toast.ts` (`success` / `error` / `info` / `warning`). Theme follows `data-theme` (no next-themes). Glass `.fox-toast` styles in `src/index.css` (accent rail + variant icon chip). Use for transient feedback; keep actionable overlays (Retry/Dismiss) on-page
@@ -66,12 +67,16 @@ src/
 
 ## Inventory / SSH
 
-- Storage: `localStorage` `foxinal-inventory` (host secrets plaintext for now)
-- Host fields: label, address, port (22), username, password **or** private key
+- Storage: `localStorage` `foxinal-inventory` (host secrets plaintext for now); vault encrypts `{ items, identities }`
+- Host fields: label, address, port (22), username, password **or** private key; optional `identityId`, `jumpHostId`, `proxyJump`
+- Identities (Keys view) are reusable username + password/key profiles; connect/SFTP/health/tunnels overlay them via `src/inventory/connect.ts`
+- Jump host is a single inventory hop: terminal uses OpenSSH `ProxyCommand` `-W`; SFTP/health/tunnels use an in-process local forward
+- Saved tunnels: `foxinal-tunnels` (host ids only); New/Edit opens `TunnelDialog`; runtime `start_ssh_tunnel` / `stop_ssh_tunnel` / `list_ssh_tunnels`
+- Last session: `foxinal-last-session` stores tab/host ids only (Settings → Terminal → Restore last session)
 - **Sibling names unique** under each parent (groups + hosts share the namespace)
 - **Duplicate host** (copy icon) opens prefilled create dialog (`name copy`, same credentials)
 - Dashboard: **search** current folder **and nested** groups/hosts (shows relative path); ⌘F / Ctrl+F focuses search (Esc clears/blurs); **list/grid** + **A–Z / Z–A** (`foxinal-inventory-layout`, `foxinal-inventory-sort`)
-- **Import / Export** JSON (`foxinal-inventory` v1) plus **SSH config import**: Import opens `ImportDialog` — JSON via Tauri drop + `.json` picker; SSH config via `~/.ssh/config` or any OpenSSH file. Parser in `src/inventory/ssh-config.ts`; preview/load keys in `src/inventory/ssh-import.ts`. Hosts merge into an `SSH config` group in the current folder. Export writes to Downloads via `write_export_file` and toast links to reveal in Finder / Files / Explorer (`revealItemInDir`); at root = whole inventory; inside a group = that group’s subtree / import into that group
+- **Import / Export** JSON (`foxinal-inventory` v2, v1 still accepted) plus **SSH config import**: Import opens `ImportDialog` — JSON via Tauri drop + `.json` picker; SSH config via `~/.ssh/config` or any OpenSSH file. Parser in `src/inventory/ssh-config.ts`; preview/load keys in `src/inventory/ssh-import.ts`. Hosts merge into an `SSH config` group in the current folder; `ProxyJump` links to a matching host when possible. Export writes to Downloads via `write_export_file` and toast links to reveal in Finder / Files / Explorer (`revealItemInDir`); at root = whole inventory; inside a group = that group’s subtree / import into that group
 - Plugins: `tauri-plugin-opener`, `tauri-plugin-dialog` (capabilities: `opener:default`, `dialog:default`)
 - **Inventory** — double-click or Enter/Space on a card to open a group / connect to a host (grip + action buttons excluded); grip-drag to move
 - **Drag-and-drop**: pointer DnD modules — `inventory-drag-utils`, `use-inventory-drag`, `use-inventory-selection`, `move-commit`, `inventory-interaction-context`; grip → arm ~6px → preview (+count); multi-select via `selectionMoveRoots`; hover-open ~1.1s; edge-scroll; current-folder drop zone; invalid reason + Undo toast; Cut/Paste / Move to…; `canMoveItems`

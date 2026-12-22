@@ -8,7 +8,7 @@ use super::transfer::{exec_sudo_simple, mkdir_remote_opts, remove_remote_opts, S
 use super::types::{
     ConnectResult, FileContentResult, FilePermissionsInfo, FsEntry, ImageContentResult,
 };
-use super::{establish_session, put_session, take_session, LiveSession, SessionAuth, SftpState};
+use super::{establish_session, put_session, take_session, LiveSession, SftpState};
 use base64::Engine;
 use ssh2::{FileStat, Session};
 use std::io::{Read, Write};
@@ -26,31 +26,31 @@ pub async fn sftp_connect(
     auth_method: String,
     password: String,
     private_key: String,
+    jump_address: Option<String>,
+    jump_port: Option<u16>,
+    jump_username: Option<String>,
+    jump_auth_method: Option<String>,
+    jump_password: Option<String>,
+    jump_private_key: Option<String>,
 ) -> Result<ConnectResult, String> {
-    let address = address.trim().to_string();
-    let username = username.trim().to_string();
-    if address.is_empty() {
-        return Err("Host address is required.".into());
-    }
-    if username.is_empty() {
-        return Err("Username is required.".into());
-    }
-    if port == 0 {
-        return Err("Invalid SSH port.".into());
-    }
-
     let known_hosts_path = crate::app_known_hosts_path(&app)?;
-    let endpoint = format!("{username}@{address}:{port}");
-    let auth = SessionAuth {
+    let auth = super::build_session_auth(
         address,
         port,
         username,
         auth_method,
         password,
         private_key,
-        endpoint: endpoint.clone(),
         known_hosts_path,
-    };
+        super::jump_tuple(
+            jump_address,
+            jump_port,
+            jump_username,
+            jump_auth_method,
+            jump_password,
+            jump_private_key,
+        ),
+    )?;
 
     let (session_id, live) = tauri::async_runtime::spawn_blocking(move || {
         let session = establish_session(&auth)?;

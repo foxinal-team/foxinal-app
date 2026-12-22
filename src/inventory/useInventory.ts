@@ -10,10 +10,13 @@ import {
   findItem,
   nextCopyName,
   normalizeHostInput,
+  normalizeIdentityInput,
   selectionMoveRoots,
   siblingNameExists,
   type HostInput,
   type HostItem,
+  type Identity,
+  type IdentityInput,
   type InventoryItem,
 } from "./types";
 
@@ -28,17 +31,21 @@ export type MoveItemsResult =
 export function useInventory(
   vaultKey: CryptoKey | null = null,
   initialItems?: InventoryItem[],
+  initialIdentities?: Identity[],
 ) {
   const [items, setItems] = useState<InventoryItem[]>(
     () => initialItems ?? loadInventory().items,
+  );
+  const [identities, setIdentities] = useState<Identity[]>(
+    () => initialIdentities ?? loadInventory().identities,
   );
   const [currentGroupId, setCurrentGroupId] = useState<string | null>(null);
   const vaultKeyRef = useRef(vaultKey);
   vaultKeyRef.current = vaultKey;
 
   useEffect(() => {
-    void saveInventoryState({ items }, vaultKeyRef.current);
-  }, [items, vaultKey]);
+    void saveInventoryState({ items, identities }, vaultKeyRef.current);
+  }, [items, identities, vaultKey]);
 
   const currentChildren = childrenOf(items, currentGroupId);
   const breadcrumbs = breadcrumbPath(items, currentGroupId);
@@ -68,10 +75,32 @@ export function useInventory(
     return { ok: true };
   }
 
+  function applyIdentityToHostInput(input: HostInput): HostInput {
+    const identityId = input.identityId?.trim();
+    if (!identityId) return input;
+    const identity = identities.find((item) => item.id === identityId);
+    if (!identity) return { ...input, identityId: null };
+    return {
+      ...input,
+      username: identity.username,
+      authMethod: identity.authMethod,
+      password: identity.password,
+      privateKey: identity.privateKey,
+      identityId,
+    };
+  }
+
   function createHost(input: HostInput): SaveResult {
-    const normalized = normalizeHostInput(input);
+    const withIdentity = applyIdentityToHostInput(input);
+    const normalized = normalizeHostInput(withIdentity);
     if (!normalized) {
       return { ok: false, error: "Enter a valid address, username, and port." };
+    }
+    if (normalized.jumpHostId && normalized.jumpHostId === input.jumpHostId) {
+      const jump = findItem(items, normalized.jumpHostId);
+      if (!jump || jump.kind !== "host") {
+        return { ok: false, error: "Jump host was not found." };
+      }
     }
     if (siblingNameExists(items, currentGroupId, normalized.name)) {
       return {
@@ -118,9 +147,19 @@ export function useInventory(
   }
 
   function updateHost(id: string, input: HostInput): SaveResult {
-    const normalized = normalizeHostInput(input);
+    const withIdentity = applyIdentityToHostInput(input);
+    const normalized = normalizeHostInput(withIdentity);
     if (!normalized) {
       return { ok: false, error: "Enter a valid address, username, and port." };
+    }
+    if (normalized.jumpHostId === id) {
+      return { ok: false, error: "A host cannot jump through itself." };
+    }
+    if (normalized.jumpHostId) {
+      const jump = findItem(items, normalized.jumpHostId);
+      if (!jump || jump.kind !== "host") {
+        return { ok: false, error: "Jump host was not found." };
+      }
     }
 
     const target = findItem(items, id);
@@ -153,6 +192,9 @@ export function useInventory(
       authMethod: host.authMethod,
       password: host.password,
       privateKey: host.privateKey,
+      identityId: host.identityId ?? null,
+      jumpHostId: host.jumpHostId ?? null,
+      proxyJump: host.proxyJump ?? null,
     };
   }
 
@@ -164,7 +206,17 @@ export function useInventory(
     const viewingDeleted =
       currentGroupId !== null && removeIds.has(currentGroupId);
 
-    setItems((prev) => prev.filter((item) => !removeIds.has(item.id)));
+    setItems((prev) =>
+      prev
+        .filter((item) => !removeIds.has(item.id))
+        .map((item) =>
+          item.kind === "host" &&
+          item.jumpHostId &&
+          removeIds.has(item.jumpHostId)
+            ? { ...item, jumpHostId: null }
+            : item,
+        ),
+    );
 
     if (viewingDeleted) {
       setCurrentGroupId(target.parentId);
@@ -177,7 +229,15 @@ export function useInventory(
     const target = findItem(items, id);
     if (!target || target.kind !== "host") return false;
 
-    setItems((prev) => prev.filter((item) => item.id !== id));
+    setItems((prev) =>
+      prev
+        .filter((item) => item.id !== id)
+        .map((item) =>
+          item.kind === "host" && item.jumpHostId === id
+            ? { ...item, jumpHostId: null }
+            : item,
+        ),
+    );
     return true;
   }
 
@@ -219,6 +279,78 @@ export function useInventory(
     setItems(next);
   }
 
+  function replaceIdentities(next: Identity[]) {
+    setIdentities(next);
+  }
+
+  function createIdentity(input: IdentityInput): SaveResult {
+    const normalized = normalizeIdentityInput(input);
+    if (!normalized) {
+      return { ok: false, error: "Enter a name, username, and credentials." };
+    }
+    if (
+      identities.some(
+        (item) => item.name.trim().toLowerCase() === normalized.name.toLowerCase(),
+      )
+    ) {
+      return { ok: false, error: "An identity with this name already exists." };
+    }
+    const identity: Identity = {
+      id: createId(),
+      createdAt: Date.now(),
+      ...normalized,
+    };
+    setIdentities((prev) => [...prev, identity]);
+    return { ok: true };
+  }
+
+  function updateIdentity(id: string, input: IdentityInput): SaveResult {
+    const normalized = normalizeIdentityInput(input);
+    if (!normalized) {
+      return { ok: false, error: "Enter a name, username, and credentials." };
+    }
+    const target = identities.find((item) => item.id === id);
+    if (!target) return { ok: false, error: "Identity not found." };
+    if (
+      identities.some(
+        (item) =>
+          item.id !== id &&
+          item.name.trim().toLowerCase() === normalized.name.toLowerCase(),
+      )
+    ) {
+      return { ok: false, error: "An identity with this name already exists." };
+    }
+    setIdentities((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, ...normalized } : item)),
+    );
+    setItems((prev) =>
+      prev.map((item) =>
+        item.kind === "host" && item.identityId === id
+          ? {
+              ...item,
+              username: normalized.username,
+              authMethod: normalized.authMethod,
+              password: normalized.password,
+              privateKey: normalized.privateKey,
+            }
+          : item,
+      ),
+    );
+    return { ok: true };
+  }
+
+  function deleteIdentity(id: string) {
+    setIdentities((prev) => prev.filter((item) => item.id !== id));
+    setItems((prev) =>
+      prev.map((item) =>
+        item.kind === "host" && item.identityId === id
+          ? { ...item, identityId: null }
+          : item,
+      ),
+    );
+    return true;
+  }
+
   function goToRoot() {
     setCurrentGroupId(null);
   }
@@ -233,6 +365,7 @@ export function useInventory(
 
   return {
     items,
+    identities,
     currentGroupId,
     currentGroup,
     currentChildren,
@@ -247,6 +380,10 @@ export function useInventory(
     moveItem,
     moveItems,
     replaceItems,
+    replaceIdentities,
+    createIdentity,
+    updateIdentity,
+    deleteIdentity,
     openGroup,
     goToRoot,
     goToGroup,

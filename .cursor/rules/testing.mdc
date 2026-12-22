@@ -1,0 +1,20 @@
+---
+description: Write and run form/process tests before considering UI work done
+alwaysApply: true
+---
+
+# Testing
+
+After any form, dialog, or user-facing flow change:
+
+1. Add or update colocated tests (`<name>.test.tsx` next to `index.tsx`).
+2. Cover the real process, not only a render snapshot:
+   - first keystroke keeps the typed value and shows no field error
+   - parent re-render with a cloned entity does not wipe in-progress input
+   - empty/invalid submit shows the error **under** the field
+   - typing after an error clears that field’s error
+   - a valid submit calls save and closes
+3. Run `pnpm test` (and `pnpm test:coverage` when touching covered modules). Treat failures as unfinished work.
+4. Do not skip tests because the change “looks small.”
+
+Form handlers read `e.target.value`. Dialogs reset from `open` + entity id, not from a new object identity of the same entity.

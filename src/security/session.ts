@@ -1,4 +1,4 @@
-import type { InventoryItem } from "@/inventory/types";
+import type { Identity, InventoryItem, InventoryState } from "@/inventory/types";
 import {
   clearMasterPasswordRecord,
   createMasterPassword,
@@ -13,15 +13,30 @@ import {
   migrateToPlaintext,
 } from "./vault";
 
+function asInventoryState(
+  itemsOrState: InventoryItem[] | InventoryState,
+  identities: Identity[] = [],
+): InventoryState {
+  if (Array.isArray(itemsOrState)) {
+    return { items: itemsOrState, identities };
+  }
+  return itemsOrState;
+}
+
 export async function unlockApp(password: string): Promise<
-  | { ok: true; key: CryptoKey; items: InventoryItem[] }
+  | { ok: true; key: CryptoKey; items: InventoryItem[]; identities: Identity[] }
   | { ok: false; error: string }
 > {
   const unlocked = await unlockWithPassword(password);
   if (!unlocked.ok) return unlocked;
   try {
     const state = await loadInventoryState(unlocked.key);
-    return { ok: true, key: unlocked.key, items: state.items };
+    return {
+      ok: true,
+      key: unlocked.key,
+      items: state.items,
+      identities: state.identities,
+    };
   } catch (err) {
     return {
       ok: false,
@@ -35,12 +50,13 @@ export async function unlockApp(password: string): Promise<
 
 export async function enableMasterPassword(
   password: string,
-  items: InventoryItem[],
+  items: InventoryItem[] | InventoryState,
+  identities: Identity[] = [],
 ): Promise<{ ok: true; key: CryptoKey } | { ok: false; error: string }> {
   const created = await createMasterPassword(password);
   if (!created.ok) return created;
   try {
-    await migrateToEncrypted(items, created.key);
+    await migrateToEncrypted(asInventoryState(items, identities), created.key);
     return { ok: true, key: created.key };
   } catch {
     clearMasterPasswordRecord();
@@ -51,7 +67,8 @@ export async function enableMasterPassword(
 export async function changeMasterPassword(
   currentPassword: string,
   nextPassword: string,
-  items: InventoryItem[],
+  items: InventoryItem[] | InventoryState,
+  identities: Identity[] = [],
 ): Promise<{ ok: true; key: CryptoKey } | { ok: false; error: string }> {
   const invalid = validateMasterPasswordInput(nextPassword);
   if (invalid) return { ok: false, error: invalid };
@@ -68,12 +85,12 @@ export async function changeMasterPassword(
   }
 
   try {
-    await migrateToEncrypted(items, created.key);
+    await migrateToEncrypted(asInventoryState(items, identities), created.key);
     return { ok: true, key: created.key };
   } catch {
     if (previous) restoreMasterPasswordRecord(previous);
     try {
-      await migrateToEncrypted(items, current.key);
+      await migrateToEncrypted(asInventoryState(items, identities), current.key);
     } catch {
       // Best-effort restore of ciphertext with old key.
     }
@@ -83,12 +100,13 @@ export async function changeMasterPassword(
 
 export async function disableMasterPassword(
   currentPassword: string,
-  items: InventoryItem[],
+  items: InventoryItem[] | InventoryState,
+  identities: Identity[] = [],
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const current = await unlockWithPassword(currentPassword);
   if (!current.ok) return current;
   try {
-    await migrateToPlaintext(items);
+    await migrateToPlaintext(asInventoryState(items, identities));
     clearMasterPasswordRecord();
     return { ok: true };
   } catch {

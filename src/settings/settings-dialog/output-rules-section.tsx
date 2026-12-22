@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 import {
   IconBell,
   IconCheck,
@@ -10,6 +10,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Field, fieldControlProps } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -47,6 +48,12 @@ const ACTION_LABELS: Record<OutputTriggerAction, string> = {
   "send-text": "Send text to terminal",
 };
 
+type RuleErrors = {
+  name?: string;
+  pattern?: string;
+  actionText?: string;
+};
+
 export function OutputRulesSection() {
   const [rules, setRules] = useState<OutputRule[]>(() => loadOutputRules());
   const [adding, setAdding] = useState(false);
@@ -56,6 +63,7 @@ export function OutputRulesSection() {
   const [action, setAction] = useState<OutputTriggerAction>("toast");
   const [actionText, setActionText] = useState("");
   const [caseSensitive, setCaseSensitive] = useState(false);
+  const [errors, setErrors] = useState<RuleErrors>({});
 
   const persist = (next: OutputRule[]) => {
     setRules(next);
@@ -84,24 +92,27 @@ export function OutputRulesSection() {
     toast.success("Output highlight presets reset");
   };
 
-  const patternCheck = pattern
-    ? compileOutputRuleRegex(pattern, caseSensitive)
-    : null;
+  const resetAddForm = () => {
+    setName("");
+    setPattern("");
+    setActionText("");
+    setErrors({});
+  };
 
-  const handleAddRule = () => {
+  const handleAddRule = (e?: FormEvent) => {
+    e?.preventDefault();
     const trimmedName = name.trim();
     const trimmedPattern = pattern.trim();
-    if (!trimmedName) {
-      toast.error("Enter a rule name.");
-      return;
-    }
+    const next: RuleErrors = {};
+    if (!trimmedName) next.name = "Enter a rule name.";
     const compiled = compileOutputRuleRegex(trimmedPattern, caseSensitive);
-    if (!compiled.ok) {
-      toast.error(compiled.error);
-      return;
-    }
+    if (!trimmedPattern) next.pattern = "Enter a pattern.";
+    else if (!compiled.ok) next.pattern = compiled.error;
     if (action === "send-text" && !actionText.trim()) {
-      toast.error("Enter text to send when triggered.");
+      next.actionText = "Enter text to send when triggered.";
+    }
+    if (next.name || next.pattern || next.actionText) {
+      setErrors(next);
       return;
     }
 
@@ -119,9 +130,7 @@ export function OutputRulesSection() {
     };
 
     persist([...rules, newRule]);
-    setName("");
-    setPattern("");
-    setActionText("");
+    resetAddForm();
     setAdding(false);
     toast.success(`Added rule “${trimmedName}”`);
   };
@@ -162,7 +171,10 @@ export function OutputRulesSection() {
             variant="outline"
             size="sm"
             className="h-7 gap-1 px-2 text-[0.72rem]"
-            onClick={() => setAdding((v) => !v)}
+            onClick={() => {
+              setAdding((v) => !v);
+              resetAddForm();
+            }}
           >
             <IconPlus size={13} stroke={1.75} aria-hidden />
             <span>{adding ? "Cancel" : "Add rule"}</span>
@@ -171,31 +183,64 @@ export function OutputRulesSection() {
       </div>
 
       {adding ? (
-        <div className="space-y-2 rounded-[var(--radius-sm)] border border-line bg-[var(--field-bg)] p-2.5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-150">
-          <div className="grid grid-cols-2 gap-2">
-            <Input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Rule name (e.g. Deploy Done)"
-              className="h-8 text-[0.78rem]"
-            />
-            <Input
-              value={pattern}
-              onChange={(e) => setPattern(e.target.value)}
-              placeholder="Regex (e.g. Deploy succeeded)"
-              className="h-8 font-mono text-[0.75rem]"
-            />
+        <form
+          className="flex flex-col gap-3 rounded-[var(--radius-sm)] border border-line bg-[var(--field-bg)] p-3 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-150"
+          onSubmit={handleAddRule}
+          noValidate
+        >
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Name" htmlFor="output-rule-name" error={errors.name}>
+              <Input
+                id="output-rule-name"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
+                }}
+                placeholder="Deploy Done"
+                autoComplete="off"
+                className="h-8 text-[0.78rem]"
+                {...fieldControlProps("output-rule-name", errors.name)}
+              />
+            </Field>
+            <Field
+              label="Pattern"
+              htmlFor="output-rule-pattern"
+              error={errors.pattern}
+              helpTitle="Output pattern"
+              help={
+                <p>
+                  Regular expression matched against new terminal output. When
+                  it matches, Foxinal highlights the line and can run the chosen
+                  action (for example a toast or sound).
+                </p>
+              }
+            >
+              <Input
+                id="output-rule-pattern"
+                value={pattern}
+                onChange={(e) => {
+                  setPattern(e.target.value);
+                  if (errors.pattern) {
+                    setErrors((prev) => ({ ...prev, pattern: undefined }));
+                  }
+                }}
+                placeholder="Deploy succeeded"
+                spellCheck={false}
+                autoComplete="off"
+                className="h-8 font-mono text-[0.75rem]"
+                {...fieldControlProps("output-rule-pattern", errors.pattern)}
+              />
+            </Field>
           </div>
 
-          {patternCheck && !patternCheck.ok ? (
-            <p className="m-0 text-[0.72rem] text-destructive">
-              {patternCheck.error}
-            </p>
-          ) : null}
-
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[0.72rem] text-ink-muted">Color:</span>
+            <div
+              className="flex items-center gap-1.5"
+              role="group"
+              aria-label="Highlight color"
+            >
+              <span className="text-[0.72rem] text-ink-muted">Color</span>
               {COLOR_OPTIONS.map((c) => (
                 <button
                   key={c}
@@ -245,26 +290,34 @@ export function OutputRulesSection() {
           </div>
 
           {action === "send-text" ? (
-            <Input
-              value={actionText}
-              onChange={(e) => setActionText(e.target.value)}
-              placeholder="Text to send (use \\n for Enter)"
-              className="h-8 font-mono text-[0.75rem]"
-            />
+            <Field
+              label="Text to send"
+              htmlFor="output-rule-text"
+              error={errors.actionText}
+            >
+              <Input
+                id="output-rule-text"
+                value={actionText}
+                onChange={(e) => {
+                  setActionText(e.target.value);
+                  if (errors.actionText) {
+                    setErrors((prev) => ({ ...prev, actionText: undefined }));
+                  }
+                }}
+                placeholder="Text to send (use \\n for Enter)"
+                className="h-8 font-mono text-[0.75rem]"
+                {...fieldControlProps("output-rule-text", errors.actionText)}
+              />
+            </Field>
           ) : null}
 
           <div className="flex justify-end">
-            <Button
-              type="button"
-              size="sm"
-              className="h-7 px-3 text-[0.74rem]"
-              onClick={handleAddRule}
-            >
+            <Button type="submit" size="sm" className="h-7 px-3 text-[0.74rem]">
               <IconCheck size={13} stroke={1.75} aria-hidden />
               <span>Save rule</span>
             </Button>
           </div>
-        </div>
+        </form>
       ) : null}
 
       <div className="space-y-1">

@@ -52,7 +52,7 @@ describe("inventory store", () => {
 
   describe("loadInventory & saveInventory", () => {
     it("loads empty inventory on clean storage", () => {
-      expect(loadInventory()).toEqual({ items: [] });
+      expect(loadInventory()).toEqual({ items: [], identities: [] });
     });
 
     it("saves and loads items correctly", () => {
@@ -70,7 +70,7 @@ describe("inventory store", () => {
         privateKey: "",
       };
 
-      saveInventory({ items: [host] });
+      saveInventory({ items: [host], identities: [] });
       const loaded = loadInventory();
       expect(loaded.items.length).toBe(1);
       expect(loaded.items[0].name).toBe("Test");
@@ -78,7 +78,7 @@ describe("inventory store", () => {
 
     it("handles corrupted json safely", () => {
       localStorage.setItem("foxinal-inventory", "{ bad json content");
-      expect(loadInventory()).toEqual({ items: [] });
+      expect(loadInventory()).toEqual({ items: [], identities: [] });
     });
   });
 });

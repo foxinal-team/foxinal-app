@@ -436,6 +436,15 @@ export function TerminalView({
             serverAliveInterval: conn.serverAliveInterval,
             serverAliveCountMax: conn.serverAliveCountMax,
             tcpKeepAlive: conn.tcpKeepAlive,
+            ...(session.jump
+              ? {
+                  jumpAddress: session.jump.address,
+                  jumpPort: session.jump.port,
+                  jumpUsername: session.jump.username,
+                  jumpAuthMethod: session.jump.authMethod,
+                  jumpPrivateKey: session.jump.privateKey,
+                }
+              : {}),
           });
           program = launch.program;
           args = launch.args;
@@ -525,14 +534,21 @@ export function TerminalView({
         fitRef.current = fitAddon;
         searchRef.current = searchAddon;
 
-        const savedPassword =
-          session.kind === "ssh" &&
-          session.host.authMethod === "password" &&
-          session.host.password
-            ? session.host.password
-            : null;
+        const savedPasswords: string[] = [];
+        if (session.kind === "ssh") {
+          if (
+            session.jump?.authMethod === "password" &&
+            session.jump.password
+          ) {
+            savedPasswords.push(session.jump.password);
+          }
+          if (session.host.authMethod === "password" && session.host.password) {
+            savedPasswords.push(session.host.password);
+          }
+        }
         let outputBuffer = "";
         let passwordSent = false;
+        let passwordIndex = 0;
         let settled = !isSsh;
 
         if (isSsh) {
@@ -654,14 +670,16 @@ export function TerminalView({
             );
 
             if (
-              savedPassword &&
-              !passwordSent &&
+              passwordIndex < savedPasswords.length &&
               looksLikePasswordPrompt(outputBuffer)
             ) {
-              passwordSent = true;
+              const nextPassword = savedPasswords[passwordIndex];
+              passwordIndex += 1;
+              passwordSent = passwordIndex >= savedPasswords.length;
+              outputBuffer = "";
               window.setTimeout(() => {
                 if (!disposed && pty) {
-                  pty.write(`${savedPassword}\n`);
+                  pty.write(`${nextPassword}\n`);
                 }
               }, 30);
               return;
@@ -1051,6 +1069,7 @@ export function TerminalView({
             <HostHealthBadge
               sessionId={sessionId}
               host={host}
+              jump={session.kind === "ssh" ? session.jump : null}
               label={title}
               ready={phase === "ready"}
               active={active}

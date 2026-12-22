@@ -37,6 +37,7 @@ export type SshImportCandidate = {
   privateKey: string;
   keyStatus: SshImportKeyStatus;
   identityPath?: string;
+  proxyJump?: string;
   warnings: string[];
   duplicate: boolean;
 };
@@ -245,8 +246,12 @@ async function candidateFromOptions(
   const port = options.port ?? DEFAULT_SSH_PORT;
   const warnings: string[] = [];
 
-  if (options.proxyJump && options.proxyJump.toLowerCase() !== "none") {
-    warnings.push(`ProxyJump ${options.proxyJump} is not applied yet`);
+  const proxyJump =
+    options.proxyJump && options.proxyJump.toLowerCase() !== "none"
+      ? options.proxyJump.trim()
+      : undefined;
+  if (proxyJump?.includes(",")) {
+    warnings.push(`ProxyJump chain ${proxyJump} uses the first hop only`);
   }
   if (options.proxyCommand) {
     warnings.push("ProxyCommand is not applied yet");
@@ -291,6 +296,7 @@ async function candidateFromOptions(
     privateKey,
     keyStatus,
     identityPath,
+    proxyJump,
     warnings,
     duplicate,
   };
@@ -356,8 +362,29 @@ export async function loadDefaultSshImportIo(): Promise<SshImportIo> {
   };
 }
 
+function firstProxyJumpHop(spec: string): string {
+  return spec.split(",")[0]?.trim() ?? spec.trim();
+}
+
+function matchJumpHost(
+  spec: string,
+  hosts: HostItem[],
+): HostItem | undefined {
+  const hop = firstProxyJumpHop(spec).toLowerCase();
+  const at = hop.lastIndexOf("@");
+  const hostPort = at >= 0 ? hop.slice(at + 1) : hop;
+  const hostName = hostPort.replace(/:\d+$/, "").replace(/^\[|\]$/g, "");
+  return hosts.find((host) => {
+    if (host.name.trim().toLowerCase() === hop) return true;
+    if (host.name.trim().toLowerCase() === hostName) return true;
+    if (host.address.trim().toLowerCase() === hostName) return true;
+    return false;
+  });
+}
+
 export function buildSshImportItems(
   selected: SshImportCandidate[],
+  existing: InventoryItem[] = [],
 ): InventoryItem[] {
   const groupId = createId();
   const now = Date.now();
@@ -383,7 +410,19 @@ export function buildSshImportItems(
       authMethod: candidate.authMethod,
       password: "",
       privateKey: candidate.authMethod === "key" ? candidate.privateKey : "",
+      proxyJump: candidate.proxyJump ?? null,
     }));
 
-  return [group, ...hosts];
+  const knownHosts = [
+    ...existing.filter((item): item is HostItem => item.kind === "host"),
+    ...hosts,
+  ];
+  const linked = hosts.map((host) => {
+    if (!host.proxyJump) return host;
+    const jump = matchJumpHost(host.proxyJump, knownHosts);
+    if (!jump || jump.id === host.id) return host;
+    return { ...host, jumpHostId: jump.id };
+  });
+
+  return [group, ...linked];
 }

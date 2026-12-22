@@ -32,6 +32,7 @@ When a host connection is initiated:
      - Keep-alive from Settings → Terminal (`foxinal-connection-prefs`): `ServerAliveInterval` (default 30, `0` disables), `ServerAliveCountMax` (default 3), `TCPKeepAlive` (default on)
      - **Auto-reconnect** (default on): after a ready SSH session exits, retries with exponential backoff up to max attempts; overlay shows attempt progress + Cancel; auth/host-key failures do not auto-retry
      - `-tt` to enforce pseudo-terminal allocation.
+     - Optional jump host via `ProxyCommand` (`ssh -W`) using the bastion’s own auth. Password prompts inject the jump password first, then the destination password.
 2. **Authentication Handling**:
    - **Key-based Auth**: Private key is written to a temporary file with restricted permissions (`0600` on Unix), passed via `-i <path>`, and deleted once launched using `cleanup_ssh_temp`.
    - **Password Auth**: Native password prompts detected by `TerminalView.tsx` automatically inject stored credentials or prompt the user.

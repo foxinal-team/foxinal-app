@@ -5,7 +5,7 @@ import {
 } from "@tabler/icons-react";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { DialogIcon } from "@/components/dialog-icon";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { FieldGroup } from "@/components/ui/field";
 import {
   basenameFromPath,
   isJsonPath,
@@ -29,7 +30,7 @@ import {
   type SshImportPreview,
 } from "@/inventory/ssh-import";
 import type { InventoryItem } from "@/inventory/types";
-import { cn } from "@/lib/utils";
+import { cn, isTauriRuntime } from "@/lib/utils";
 
 type ImportDialogProps = {
   open: boolean;
@@ -85,11 +86,6 @@ export function ImportDialog({
     setPreviewBusy(false);
   }, [open]);
 
-  const importable = useMemo(
-    () => preview?.candidates.filter((candidate) => !candidate.duplicate) ?? [],
-    [preview],
-  );
-
   async function loadSshPreview(path: string) {
     setPreviewBusy(true);
     setError("");
@@ -119,7 +115,7 @@ export function ImportDialog({
   }
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !isTauriRuntime()) return;
     let cancelled = false;
     let unlisten: (() => void) | undefined;
 
@@ -220,11 +216,17 @@ export function ImportDialog({
     if (busy || previewBusy) return;
     setError("");
     if (source === "json") {
-      if (!file) return;
+      if (!file) {
+        setError("Choose a foxinal export JSON file.");
+        return;
+      }
       await onImportJson(file.path);
       return;
     }
-    if (!preview) return;
+    if (!preview) {
+      setError("Choose an SSH config file.");
+      return;
+    }
     const selected = preview.candidates.filter(
       (candidate) =>
         selectedIds.includes(candidate.id) && !candidate.duplicate,
@@ -237,11 +239,6 @@ export function ImportDialog({
   }
 
   const locked = busy || previewBusy;
-  const canImport =
-    source === "json"
-      ? Boolean(file)
-      : selectedIds.some((id) => importable.some((candidate) => candidate.id === id));
-
   return (
     <Dialog
       open={open}
@@ -266,12 +263,23 @@ export function ImportDialog({
           </div>
         </DialogHeader>
 
-        <div className="flex min-w-0 flex-col gap-3">
-          <div className="grid grid-cols-2 gap-2">
+        <div className="flex min-w-0 flex-col gap-4">
+          <div
+            className="flex gap-1 rounded-[var(--radius-sm)] border border-line bg-[var(--field-bg)] p-0.5"
+            role="group"
+            aria-label="Import source"
+          >
             <Button
               type="button"
-              variant={source === "json" ? "default" : "outline"}
+              variant="ghost"
               disabled={locked}
+              aria-pressed={source === "json"}
+              className={cn(
+                "h-auto flex-1 rounded-[calc(var(--radius-sm)-0.1rem)] border px-2.5 py-2 text-[0.8125rem] font-medium shadow-none",
+                source === "json"
+                  ? "border-fox/35 bg-fox/12 text-ink shadow-(--shadow-sm) hover:bg-fox/15"
+                  : "border-transparent text-ink-muted hover:text-ink",
+              )}
               onClick={() => {
                 setSource("json");
                 setFile(null);
@@ -283,8 +291,15 @@ export function ImportDialog({
             </Button>
             <Button
               type="button"
-              variant={source === "ssh" ? "default" : "outline"}
+              variant="ghost"
               disabled={locked}
+              aria-pressed={source === "ssh"}
+              className={cn(
+                "h-auto flex-1 rounded-[calc(var(--radius-sm)-0.1rem)] border px-2.5 py-2 text-[0.8125rem] font-medium shadow-none",
+                source === "ssh"
+                  ? "border-fox/35 bg-fox/12 text-ink shadow-(--shadow-sm) hover:bg-fox/15"
+                  : "border-transparent text-ink-muted hover:text-ink",
+              )}
               onClick={() => {
                 setSource("ssh");
                 setFile(null);
@@ -308,66 +323,101 @@ export function ImportDialog({
           ) : null}
 
           {!preview ? (
-            <button
-              type="button"
-              disabled={locked}
-              onClick={() => void browseForFile()}
-              className={cn(
-                "flex min-h-36 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-dashed border-line bg-[var(--field-bg)] px-4 py-6 text-center transition-colors",
-                "hover:border-fox/45 hover:bg-fox/5",
-                "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-[var(--ring)] focus-visible:outline-none",
-                dragging && "border-fox bg-fox/10",
-                locked && "pointer-events-none opacity-60",
-              )}
+            <FieldGroup
+              htmlFor="import-file"
+              error={!file ? error || undefined : undefined}
+              legend={source === "json" ? "Foxinal export" : "SSH config"}
+              helpTitle={source === "json" ? "Foxinal export" : "SSH config"}
+              help={
+                source === "json" ? (
+                  <p>
+                    Import a JSON file previously exported from Foxinal. Hosts
+                    and groups land inside the current folder.
+                  </p>
+                ) : (
+                  <p>
+                    Parse an OpenSSH <strong>config</strong> file (including{" "}
+                    <strong>~/.ssh/config</strong>). Foxinal previews Host
+                    entries so you can pick which ones to add.
+                  </p>
+                )
+              }
             >
-              <span className="grid size-10 place-items-center rounded-[var(--radius-sm)] bg-fox/12 text-fox">
-                <IconFileImport size={22} stroke={1.75} aria-hidden />
-              </span>
-              <span className="text-[0.9rem] font-semibold text-ink">
-                {dragging
-                  ? "Drop to select"
-                  : source === "json"
-                    ? "Drag & drop a JSON file here"
-                    : "Drag & drop an SSH config here"}
-              </span>
-              <span className="text-[0.8rem] text-ink-muted">
-                or click to browse
-              </span>
-            </button>
+              <button
+                type="button"
+                id="import-file"
+                disabled={locked}
+                onClick={() => void browseForFile()}
+                aria-invalid={!file && error ? true : undefined}
+                aria-describedby={!file && error ? "import-file-error" : undefined}
+                className={cn(
+                  "flex min-h-36 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-dashed border-line bg-[var(--field-bg)] px-4 py-6 text-center transition-colors",
+                  "hover:border-fox/45 hover:bg-fox/5",
+                  "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-[var(--ring)] focus-visible:outline-none",
+                  dragging && "border-fox bg-fox/10",
+                  !file && error && "border-destructive",
+                  locked && "pointer-events-none opacity-60",
+                )}
+              >
+                <span className="grid size-10 place-items-center rounded-[var(--radius-sm)] bg-fox/12 text-fox">
+                  <IconFileImport size={22} stroke={1.75} aria-hidden />
+                </span>
+                <span className="text-[0.9rem] font-semibold text-ink">
+                  {dragging
+                    ? "Drop to select"
+                    : source === "json"
+                      ? "Drag & drop a JSON file here"
+                      : "Drag & drop an SSH config here"}
+                </span>
+                <span className="text-[0.8rem] text-ink-muted">
+                  or click to browse
+                </span>
+              </button>
+            </FieldGroup>
           ) : null}
 
           {file && !preview ? (
-            <div className="flex min-w-0 items-center gap-2 rounded-[var(--radius-sm)] border border-line bg-surface px-3 py-2">
-              <IconFile
-                className="shrink-0 text-fox"
-                size={18}
-                stroke={1.75}
-                aria-hidden
-              />
-              <span
-                className="min-w-0 flex-1 truncate text-[0.85rem] font-semibold text-ink"
-                title={file.path}
+            <FieldGroup htmlFor="import-selected-file" error={file ? error || undefined : undefined}>
+              <div
+                id="import-selected-file"
+                className="flex min-w-0 items-center gap-2 rounded-[var(--radius-sm)] border border-line bg-surface px-3 py-2"
               >
-                {file.name}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="size-7 shrink-0"
-                disabled={locked}
-                aria-label="Remove selected file"
-                onClick={() => {
-                  setFile(null);
-                  setError("");
-                }}
-              >
-                <IconX size={16} stroke={1.75} aria-hidden />
-              </Button>
-            </div>
+                <IconFile
+                  className="shrink-0 text-fox"
+                  size={18}
+                  stroke={1.75}
+                  aria-hidden
+                />
+                <span
+                  className="min-w-0 flex-1 truncate text-[0.85rem] font-semibold text-ink"
+                  title={file.path}
+                >
+                  {file.name}
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-7 shrink-0"
+                  disabled={locked}
+                  aria-label="Remove selected file"
+                  onClick={() => {
+                    setFile(null);
+                    setError("");
+                  }}
+                >
+                  <IconX size={16} stroke={1.75} aria-hidden />
+                </Button>
+              </div>
+            </FieldGroup>
           ) : null}
 
           {preview ? (
+            <FieldGroup
+              className="min-h-0 flex-1"
+              htmlFor="import-hosts"
+              error={error || undefined}
+            >
             <div className="flex min-h-0 flex-1 flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
                 <p className="m-0 truncate text-[0.8rem] text-ink-muted" title={preview.sourcePath}>
@@ -409,6 +459,7 @@ export function ImportDialog({
                                   ? [...prev, candidate.id]
                                   : prev.filter((id) => id !== candidate.id),
                               );
+                              if (error) setError("");
                             }}
                           />
                           <div className="min-w-0 flex-1">
@@ -439,15 +490,7 @@ export function ImportDialog({
                 </p>
               ) : null}
             </div>
-          ) : null}
-
-          {error ? (
-            <p
-              className="m-0 text-[0.8rem] font-medium text-destructive"
-              role="alert"
-            >
-              {error}
-            </p>
+            </FieldGroup>
           ) : null}
         </div>
 
@@ -463,7 +506,7 @@ export function ImportDialog({
           </Button>
           <Button
             type="button"
-            disabled={locked || !canImport}
+            disabled={locked}
             onClick={() => void handleImport()}
           >
             <IconFileImport size={16} stroke={1.75} aria-hidden />

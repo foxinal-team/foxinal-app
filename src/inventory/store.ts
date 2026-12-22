@@ -5,6 +5,7 @@ import {
   type GroupItem,
   type HostAuthMethod,
   type HostItem,
+  type Identity,
   type InventoryItem,
   type InventoryState,
 } from "./types";
@@ -56,11 +57,51 @@ function normalizeItem(raw: unknown): InventoryItem | null {
       authMethod: isAuthMethod(item.authMethod) ? item.authMethod : "password",
       password: typeof item.password === "string" ? item.password : "",
       privateKey: typeof item.privateKey === "string" ? item.privateKey : "",
+      identityId:
+        typeof item.identityId === "string" && item.identityId.trim()
+          ? item.identityId.trim()
+          : null,
+      jumpHostId:
+        typeof item.jumpHostId === "string" && item.jumpHostId.trim()
+          ? item.jumpHostId.trim()
+          : null,
+      proxyJump:
+        typeof item.proxyJump === "string" && item.proxyJump.trim()
+          ? item.proxyJump.trim()
+          : null,
     };
     return host;
   }
 
   return null;
+}
+
+function normalizeIdentity(raw: unknown): Identity | null {
+  if (!raw || typeof raw !== "object") return null;
+  const item = raw as Record<string, unknown>;
+  if (typeof item.id !== "string" || !item.id.trim()) return null;
+  if (typeof item.name !== "string" || !item.name.trim()) return null;
+  if (typeof item.username !== "string" || !item.username.trim()) return null;
+  const createdAt =
+    typeof item.createdAt === "number" && Number.isFinite(item.createdAt)
+      ? item.createdAt
+      : Date.now();
+  return {
+    id: item.id,
+    name: item.name.trim(),
+    username: item.username.trim(),
+    authMethod: isAuthMethod(item.authMethod) ? item.authMethod : "password",
+    password: typeof item.password === "string" ? item.password : "",
+    privateKey: typeof item.privateKey === "string" ? item.privateKey : "",
+    createdAt,
+  };
+}
+
+export function normalizeIdentities(raw: unknown): Identity[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map(normalizeIdentity)
+    .filter((item): item is Identity => item !== null);
 }
 
 export function normalizeInventoryItems(rawItems: unknown[]): InventoryItem[] {
@@ -69,17 +110,21 @@ export function normalizeInventoryItems(rawItems: unknown[]): InventoryItem[] {
     .filter((item): item is InventoryItem => item !== null);
 }
 
+export function normalizeInventoryState(parsed: unknown): InventoryState {
+  if (!parsed || typeof parsed !== "object") return emptyInventory();
+  const state = parsed as Partial<InventoryState>;
+  if (!Array.isArray(state.items)) return emptyInventory();
+  return {
+    items: normalizeInventoryItems(state.items),
+    identities: normalizeIdentities(state.identities),
+  };
+}
+
 export function loadInventory(): InventoryState {
   try {
     const raw = localStorage.getItem(INVENTORY_STORAGE_KEY);
     if (!raw) return emptyInventory();
-
-    const parsed = JSON.parse(raw) as InventoryState;
-    if (!parsed || !Array.isArray(parsed.items)) return emptyInventory();
-
-    return {
-      items: normalizeInventoryItems(parsed.items),
-    };
+    return normalizeInventoryState(JSON.parse(raw));
   } catch {
     return emptyInventory();
   }

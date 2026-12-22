@@ -105,6 +105,7 @@ function MeterBar({
 type HostHealthBadgeProps = {
   sessionId: string;
   host: HostItem | null;
+  jump?: HostItem | null;
   label?: string;
   ready: boolean;
   active: boolean;
@@ -114,6 +115,7 @@ type HostHealthBadgeProps = {
 export function HostHealthBadge({
   sessionId,
   host,
+  jump = null,
   label = "Local",
   ready,
   active,
@@ -131,7 +133,7 @@ export function HostHealthBadge({
     setLoading(true);
     try {
       const data = host
-        ? await fetchHostHealthSnapshot(sessionId, host)
+        ? await fetchHostHealthSnapshot(sessionId, host, jump)
         : await fetchLocalHealthSnapshot();
       if (!mountedRef.current) return;
       setSnapshot(data);

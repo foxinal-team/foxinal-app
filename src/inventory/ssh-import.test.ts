@@ -124,7 +124,7 @@ Host bastion
       }),
     );
     expect(preview.candidates[0]?.username).toBe("danial");
-    expect(preview.candidates[0]?.warnings.join(" ")).toMatch(/ProxyJump/);
+    expect(preview.candidates[0]?.proxyJump).toBe("bastion");
   });
 });
 

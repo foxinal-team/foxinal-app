@@ -45,8 +45,12 @@ Read the document below that matches what you are working on:
    - Next.js Static Export (`output: "export"`) + React 19 + TypeScript (strict mode).
    - Tailwind CSS v4 + Radix UI / shadcn (`src/components/ui/*`) + Tabler Icons (`@tabler/icons-react`).
    - Follow folder-per-component (`<name>/index.tsx`), named exports (except Next route files), single `<main>` in `src/app/layout.tsx`, and `.cursor/rules/*.mdc` conventions.
+   - Forms follow Apple HIG patterns on Foxinal tokens: visible labels (not placeholder-only), `FORM_STACK_CLASS` (`gap-4`) between fields, secondary `hint` under the control (replaced by under-field `error` while invalid), short format-shaped placeholders. Password fields stay empty (no bullet/value-like placeholders); use `hint` for optional/length guidance. Password vs SSH key uses shared `AuthMethodToggle`. Longer explanations use `Field` / `FieldGroup` `help` (`FieldHelp` ? popover) — not a one-off info popover.
 
-6. **Check After Code Changes**:
+6. **Tests with the change**:
+   - Forms and dialogs need colocated process tests (first keystroke, cloned parent props, under-field errors, successful save). See `.cursor/rules/testing.mdc`.
+
+7. **Check After Code Changes**:
    - After edits, run `pnpm typecheck`, `pnpm test`, `cargo check --manifest-path src-tauri/Cargo.toml --all-targets`, and `pnpm test:rust`.
    - If startup or native compile can be affected, run `pnpm tauri dev` or workspace `./dev.sh app` and confirm there are no `warning:` / `error:` lines.
    - Do not leave the task with unresolved compiler or test warnings.
@@ -60,3 +64,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

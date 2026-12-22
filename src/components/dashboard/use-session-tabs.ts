@@ -42,8 +42,17 @@ export function useSessionTabs(onActivateSessionView: () => void, onAllTabsClose
     openTab(createLocalTab());
   }
 
-  function connectToHost(host: HostItem) {
-    openTab(createHostTab(host));
+  function connectToHost(host: HostItem, jump?: HostItem | null) {
+    openTab(createHostTab(host, jump));
+  }
+
+  function restoreTabs(nextTabs: SessionTab[], nextActiveTabId: string | null) {
+    setTabs(nextTabs);
+    setActiveTabId(
+      nextActiveTabId && nextTabs.some((tab) => tab.id === nextActiveTabId)
+        ? nextActiveTabId
+        : (nextTabs[0]?.id ?? null),
+    );
   }
 
   function selectTab(id: string) {
@@ -253,6 +262,7 @@ export function useSessionTabs(onActivateSessionView: () => void, onAllTabsClose
     detachedTabIds,
     openLocalTerminal,
     connectToHost,
+    restoreTabs,
     selectTab,
     closeTab,
     handleDetachTab,

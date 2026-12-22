@@ -26,8 +26,10 @@ import { cn } from "@/lib/utils";
 import {
   matchesInventorySearch,
   type HostItem,
+  type Identity,
   type InventoryItem,
 } from "@/inventory/types";
+import { resolveHostForConnect } from "@/inventory/connect";
 import {
   cancelSftpTransfer,
   formatBytes,
@@ -66,9 +68,17 @@ import {
 
 type SftpViewProps = {
   items: InventoryItem[];
+  identities?: Identity[];
   appTheme?: string;
   pendingSftpHost?: { host: HostItem; nonce: number } | null;
+  pendingRestore?: {
+    leftHostId: string | null;
+    rightHostId: string | null;
+    nonce: number;
+  } | null;
   onBlockingDialogChange?: (open: boolean) => void;
+  onActiveRemoteHostChange?: (host: HostItem | null) => void;
+  onPaneHostsChange?: (leftHostId: string | null, rightHostId: string | null) => void;
 };
 
 /** UI-facing drag state — no pointer coordinates (those update the ghost via DOM). */
@@ -252,9 +262,13 @@ function TransferProgressCard({
 
 export function SftpView({
   items,
+  identities = [],
   appTheme,
   pendingSftpHost,
+  pendingRestore,
   onBlockingDialogChange,
+  onActiveRemoteHostChange,
+  onPaneHostsChange,
 }: SftpViewProps) {
   const [left, setLeft] = useState<PaneConnection>({ kind: "local" });
   const [right, setRight] = useState<PaneConnection>({ kind: "local" });
@@ -350,10 +364,20 @@ export function SftpView({
     const setPath = side === "left" ? setLeftPath : setRightPath;
     const current = side === "left" ? left : right;
 
-    setConnect({ phase: "connecting", host });
+    const resolved = resolveHostForConnect(host, items, identities);
+    if (!resolved.ok) {
+      toast.error(resolved.error);
+      return;
+    }
+    const connectHost = resolved.value.host;
+
+    setConnect({ phase: "connecting", host: connectHost });
 
     try {
-      const { sessionId, home } = await sftpConnect(host);
+      const { sessionId, home } = await sftpConnect(
+        connectHost,
+        resolved.value.jump,
+      );
       if (gen !== connectGenRef.current[side]) {
         void sftpDisconnect(sessionId).catch(() => undefined);
         return;
@@ -370,15 +394,15 @@ export function SftpView({
         }
       }
 
-      setConnect({ phase: "listing", host });
+      setConnect({ phase: "listing", host: connectHost });
       setPath(home);
       setConn({
         kind: "remote",
-        hostId: host.id,
-        hostName: host.name,
+        hostId: connectHost.id,
+        hostName: connectHost.name,
         sessionId,
       });
-      setFeedback(`Connected to “${host.name}”.`);
+      setFeedback(`Connected to “${connectHost.name}”.`);
     } catch (err) {
       if (gen !== connectGenRef.current[side]) return;
       setConnect(null);
@@ -394,6 +418,37 @@ export function SftpView({
     lastPendingNonceRef.current = pendingSftpHost.nonce;
     void connectSide("right", pendingSftpHost.host);
   });
+
+  const lastRestoreNonceRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!pendingRestore) return;
+    if (lastRestoreNonceRef.current === pendingRestore.nonce) return;
+    lastRestoreNonceRef.current = pendingRestore.nonce;
+    const leftHost = items.find(
+      (item): item is HostItem =>
+        item.kind === "host" && item.id === pendingRestore.leftHostId,
+    );
+    const rightHost = items.find(
+      (item): item is HostItem =>
+        item.kind === "host" && item.id === pendingRestore.rightHostId,
+    );
+    if (leftHost) void connectSide("left", leftHost);
+    if (rightHost) void connectSide("right", rightHost);
+  });
+
+  useEffect(() => {
+    const remote =
+      right.kind === "remote"
+        ? items.find((item): item is HostItem => item.kind === "host" && item.id === right.hostId)
+        : left.kind === "remote"
+          ? items.find((item): item is HostItem => item.kind === "host" && item.id === left.hostId)
+          : null;
+    onActiveRemoteHostChange?.(remote ?? null);
+    onPaneHostsChange?.(
+      left.kind === "remote" ? left.hostId : null,
+      right.kind === "remote" ? right.hostId : null,
+    );
+  }, [left, right, items, onActiveRemoteHostChange, onPaneHostsChange]);
 
   function clearConnect(side: SftpPaneSide) {
     if (side === "left") setLeftConnect(null);

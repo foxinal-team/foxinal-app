@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Field, FieldGroup, fieldControlProps } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SecretInput } from "@/components/ui/secret-input";
@@ -81,6 +82,8 @@ export function SftpPropertiesModal({
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [octalError, setOctalError] = useState<string | undefined>();
+  const [ownerError, setOwnerError] = useState<string | undefined>();
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   // Loaded metadata
@@ -113,6 +116,8 @@ export function SftpPropertiesModal({
     if (!open || !entry) {
       setInfo(null);
       setError(null);
+      setOctalError(undefined);
+      setOwnerError(undefined);
       setSuccessMsg(null);
       setShowSudoPrompt(false);
       setSudoPassword("");
@@ -125,6 +130,8 @@ export function SftpPropertiesModal({
     async function load() {
       setLoading(true);
       setError(null);
+      setOctalError(undefined);
+      setOwnerError(undefined);
       setSuccessMsg(null);
       setShowSudoPrompt(false);
       try {
@@ -173,6 +180,7 @@ export function SftpPropertiesModal({
     const nextMode = matrixToMode(nextMatrix, special);
     setOctalText(modeToOctal(nextMode));
     setError(null);
+    setOctalError(undefined);
     setSuccessMsg(null);
   }
 
@@ -181,7 +189,7 @@ export function SftpPropertiesModal({
     const parsed = parseOctalInput(text, info?.mode ?? 0);
     if (parsed !== null) {
       setMatrix(modeToMatrix(parsed));
-      setError(null);
+      setOctalError(undefined);
     }
   }
 
@@ -191,6 +199,7 @@ export function SftpPropertiesModal({
     setMatrix(modeToMatrix(finalMode));
     setOctalText(modeToOctal(finalMode));
     setError(null);
+    setOctalError(undefined);
     setSuccessMsg(null);
   }
 
@@ -228,11 +237,27 @@ export function SftpPropertiesModal({
     if (!entry || !info) return;
     setSaving(true);
     setError(null);
+    setOctalError(undefined);
+    setOwnerError(undefined);
     setSuccessMsg(null);
 
     const octalClean = parseOctalInput(octalText, info.mode);
     if (octalClean === null) {
-      setError("Please enter a valid 3 or 4-digit octal permission (e.g. 0755 or 644).");
+      setOctalError(
+        "Enter a valid 3 or 4-digit octal permission (e.g. 0755 or 644).",
+      );
+      setActiveTab("permissions");
+      setSaving(false);
+      return;
+    }
+    if (
+      connection.kind === "remote" &&
+      hasOwnershipChanged &&
+      !ownerUser.trim() &&
+      !ownerGroup.trim()
+    ) {
+      setOwnerError("Enter an owner or group.");
+      setActiveTab("general");
       setSaving(false);
       return;
     }
@@ -294,10 +319,16 @@ export function SftpPropertiesModal({
 
   async function handleApplySudo() {
     if (!entry || connection.kind !== "remote" || !info) return;
+    const octalClean = parseOctalInput(octalText, info.mode);
+    if (octalClean === null) {
+      setOctalError(
+        "Enter a valid 3 or 4-digit octal permission (e.g. 0755 or 644).",
+      );
+      setActiveTab("permissions");
+      return;
+    }
     setSudoRunning(true);
     setSudoError(null);
-
-    const octalClean = parseOctalInput(octalText, info.mode) ?? currentComputedMode;
     const octalStr = modeToOctal(octalClean);
     const recFlag = recursive && info.isDir ? "-R " : "";
 
@@ -379,7 +410,7 @@ export function SftpPropertiesModal({
             <span className="text-xs">Reading file properties...</span>
           </div>
         ) : (
-          <div className="flex flex-col gap-3.5">
+          <div className="flex flex-col gap-4">
             {/* Feedback Alerts */}
             {error && (
               <div className="flex items-start gap-2.5 rounded-[var(--radius-sm)] border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive">
@@ -422,7 +453,7 @@ export function SftpPropertiesModal({
               </TabsList>
 
               {/* TAB 1: PERMISSIONS */}
-              <TabsContent value="permissions" className="flex flex-col gap-3.5 focus-visible:outline-none">
+              <TabsContent value="permissions" className="flex flex-col gap-4 focus-visible:outline-none">
                 {/* Symbolic Badge & Octal Inputs */}
                 <div className="flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--field-bg)] px-3.5 py-2.5">
                   <div>
@@ -434,19 +465,31 @@ export function SftpPropertiesModal({
                     </div>
                   </div>
 
-                  <div className="w-24 text-right">
-                    <Label htmlFor="octal-input" className="text-[0.7rem] uppercase tracking-wider font-semibold text-muted-foreground block">
-                      Octal
-                    </Label>
+                  <Field
+                    className="w-28"
+                    label="Octal"
+                    htmlFor="octal-input"
+                    error={octalError}
+                    labelClassName="text-[0.7rem] uppercase tracking-wider text-muted-foreground"
+                    helpTitle="Octal mode"
+                    help={
+                      <p>
+                        Unix permission bits as a 3- or 4-digit octal value (for
+                        example <strong>0755</strong> or <strong>644</strong>).
+                        Matches the checkboxes below.
+                      </p>
+                    }
+                  >
                     <Input
                       id="octal-input"
                       value={octalText}
                       onChange={(e) => handleOctalChange(e.target.value)}
                       maxLength={4}
-                      className="mt-0.5 h-8 text-center font-mono font-bold text-sm bg-[var(--surface-solid)]"
+                      className="h-8 text-center font-mono font-bold text-sm bg-[var(--surface-solid)]"
                       placeholder="0755"
+                      {...fieldControlProps("octal-input", octalError)}
                     />
-                  </div>
+                  </Field>
                 </div>
 
                 {/* 3x3 Permission Matrix */}
@@ -622,35 +665,52 @@ export function SftpPropertiesModal({
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <Label htmlFor="owner-user" className="text-[0.7rem] text-muted-foreground font-medium">
-                        Owner / User
-                      </Label>
-                      <Input
-                        id="owner-user"
-                        value={ownerUser}
-                        onChange={(e) => setOwnerUser(e.target.value)}
-                        disabled={connection.kind === "local"}
-                        placeholder="e.g. ubuntu or 1000"
-                        className="mt-1 h-8 text-xs bg-[var(--surface-solid)]"
-                      />
-                    </div>
+                  <FieldGroup
+                    htmlFor="owner-user"
+                    error={ownerError}
+                  >
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <Field
+                        label="Owner / User"
+                        htmlFor="owner-user"
+                        labelClassName="text-[0.7rem] text-muted-foreground font-medium"
+                      >
+                        <Input
+                          id="owner-user"
+                          value={ownerUser}
+                          onChange={(e) => {
+                            setOwnerUser(e.target.value);
+                            if (ownerError) setOwnerError(undefined);
+                          }}
+                          disabled={connection.kind === "local"}
+                          placeholder="e.g. ubuntu or 1000"
+                          className="h-8 text-xs bg-[var(--surface-solid)]"
+                          aria-invalid={ownerError ? true : undefined}
+                          aria-describedby={ownerError ? "owner-user-error" : undefined}
+                        />
+                      </Field>
 
-                    <div>
-                      <Label htmlFor="owner-group" className="text-[0.7rem] text-muted-foreground font-medium">
-                        Group
-                      </Label>
-                      <Input
-                        id="owner-group"
-                        value={ownerGroup}
-                        onChange={(e) => setOwnerGroup(e.target.value)}
-                        disabled={connection.kind === "local"}
-                        placeholder="e.g. www-data or 33"
-                        className="mt-1 h-8 text-xs bg-[var(--surface-solid)]"
-                      />
+                      <Field
+                        label="Group"
+                        htmlFor="owner-group"
+                        labelClassName="text-[0.7rem] text-muted-foreground font-medium"
+                      >
+                        <Input
+                          id="owner-group"
+                          value={ownerGroup}
+                          onChange={(e) => {
+                            setOwnerGroup(e.target.value);
+                            if (ownerError) setOwnerError(undefined);
+                          }}
+                          disabled={connection.kind === "local"}
+                          placeholder="e.g. www-data or 33"
+                          className="h-8 text-xs bg-[var(--surface-solid)]"
+                          aria-invalid={ownerError ? true : undefined}
+                          aria-describedby={ownerError ? "owner-user-error" : undefined}
+                        />
+                      </Field>
                     </div>
-                  </div>
+                  </FieldGroup>
                 </div>
 
                 {/* File Information Specs */}
@@ -706,18 +766,13 @@ export function SftpPropertiesModal({
                   </div>
                 </div>
 
-                {sudoError && (
-                  <div className="rounded-[var(--radius-xs)] border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
-                    {sudoError}
-                  </div>
-                )}
-
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="sudo-password" className="text-[0.7rem] text-muted-foreground">
-                      Sudo Password {hostItem?.username ? `(for ${hostItem.username})` : ""}
-                    </Label>
-                    {hostItem?.authMethod === "password" && hostItem.password && (
+                <Field
+                  label={`Sudo Password${hostItem?.username ? ` (for ${hostItem.username})` : ""}`}
+                  htmlFor="sudo-password"
+                  error={sudoError ?? undefined}
+                  labelClassName="text-[0.7rem] text-muted-foreground"
+                  labelEnd={
+                    hostItem?.authMethod === "password" && hostItem.password ? (
                       <Button
                         type="button"
                         variant="link"
@@ -726,16 +781,21 @@ export function SftpPropertiesModal({
                       >
                         Use session password
                       </Button>
-                    )}
-                  </div>
+                    ) : null
+                  }
+                >
                   <SecretInput
                     id="sudo-password"
                     value={sudoPassword}
-                    onChange={(e) => setSudoPassword(e.target.value)}
+                    onChange={(e) => {
+                      setSudoPassword(e.target.value);
+                      if (sudoError) setSudoError(null);
+                    }}
                     placeholder="Enter sudo password (optional if passwordless)"
                     className="h-8 text-xs bg-[var(--surface-solid)]"
+                    {...fieldControlProps("sudo-password", sudoError ?? undefined)}
                   />
-                </div>
+                </Field>
 
                 <div className="flex justify-end pt-1">
                   <Button

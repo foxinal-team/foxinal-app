@@ -44,7 +44,7 @@
 | `[ ]` | **Tab Color Tags, Custom Emojis & Renaming** | Right-click any active terminal or SFTP tab to assign custom color tags (e.g., Red for PROD, Green for DEV), emojis, and custom labels. | v1.4 |
 | `[ ]` | **Connect Scripts & Auto-Tmux on Login** | Execute automated startup commands, environment activations, or auto-attach tmux sessions upon connection. | v1.4 |
 | `[ ]` | **Saved Workspaces** | Save / restore named sets of open tabs, splits, and SFTP panes. | v1.5 |
-| `[ ]` | **Restore Last Session** | On launch, reopen the previous tabs, splits, and SFTP panes without requiring a named workspace. | v1.5 |
+| `[x]` | **Restore Last Session** | On launch, reopen the previous tabs, splits, and SFTP panes without requiring a named workspace. Toggle in Settings → Terminal. | v1.8 |
 | `[ ]` | **Shared Shell History & Terminal Autocomplete** | Persist and reuse command history across sessions with local autocomplete for commands, paths, snippets, and saved sudo passwords. | v1.5 |
 | `[ ]` | **Custom Keybindings & Shortcut Manager** | User-configurable keyboard hotkeys for tab navigation, pane splitting, and custom actions. | v1.5 |
 | `[x]` | **Smart Output Highlighting & Triggers** | Auto regex syntax highlighting for errors, IP addresses, URLs, and custom keyword alerts/actions. | v1.5 |
@@ -66,9 +66,9 @@
 | Status | Feature | Description | Target |
 | :---: | :--- | :--- | :--- |
 | `[x]` | **Password & Private Key Auth** | Supports raw PEM private keys, password auth, and auto-generated temporary key files (`0600`). | v1.0 |
-| `[ ]` | **Reusable Identities / Credential Profiles** | First-class identities (username + password or key) reusable across many hosts — not embedded only inside each host card. | v1.4 |
-| `[ ]` | **SSH Port Forwarding / Tunnels Manager** | Visual manager for Local (`-L`), Remote (`-R`), and Dynamic SOCKS5 (`-D`) port forwards with live status; saved tunnels open without a full shell. | v1.4 |
-| `[ ]` | **Jump Host / ProxyJump / Bastion Support** | Connect to private subnet servers through a Bastion / Gateway host (`ProxyJump bastion.example.com`). | v1.4 |
+| `[x]` | **Reusable Identities / Credential Profiles** | First-class identities (username + password or key) reusable across many hosts — not embedded only inside each host card. | v1.8 |
+| `[x]` | **SSH Port Forwarding / Tunnels Manager** | Visual manager for Local (`-L`), Remote (`-R`), and Dynamic SOCKS5 (`-D`) port forwards with live status; saved tunnels open without a full shell. | v1.8 |
+| `[x]` | **Jump Host / ProxyJump / Bastion Support** | Connect to private subnet servers through a Bastion / Gateway host (`ProxyJump bastion.example.com`). Single hop for SSH, SFTP, health, and tunnels. | v1.8 |
 | `[ ]` | **Multi-Hop Jump Host Chains** | Reach a target through an ordered chain of jump hosts, not only a single bastion. | v1.4 |
 | `[ ]` | **ProxyCommand** | Connect through a custom `ProxyCommand` helper when a jump host alone is not enough. | v1.4 |
 | `[ ]` | **HTTP / SOCKS5 Proxy** | Route SSH and SFTP through an HTTP or SOCKS5 proxy, including group-level defaults. | v1.4 |
@@ -100,7 +100,7 @@
 | `[ ]` | **Remote Archive & Extract (`.tar.gz`, `.zip`, `.tar.bz2`)** | Right-click context actions to compress or extract archives directly on the remote server via SSH. | v1.4 |
 | `[ ]` | **Background Transfer Queue & Speed Controls** | Non-blocking transfer manager with pause/resume, retry failed transfers, and bandwidth throttling. | v1.4 |
 | `[ ]` | **Desktop OS Drag-and-Drop** | Drag files directly between native Finder / File Explorer and Foxinal SFTP panes. | v1.4 |
-| `[ ]` | **SFTP ↔ SSH One-Click Switch** | From an open SFTP session, jump to a terminal on the same host, and the reverse, without reconnecting by hand. | v1.4 |
+| `[x]` | **SFTP ↔ SSH One-Click Switch** | From an open SFTP session, jump to a terminal on the same host, and the reverse, without reconnecting by hand. | v1.8 |
 | `[ ]` | **SFTP Copy / Paste Across Panes & Windows** | Copy files in one pane or pop-out window and paste them into another host or local folder. | v1.5 |
 | `[ ]` | **Synchronized Dual-Pane Browsing** | Lock navigation between local and remote explorer panes for seamless website and directory mirror navigation. | v1.5 |
 | `[ ]` | **External Editor Watcher ("Edit in VS Code / Local IDE")** | Open remote files in local desktop editors with automatic background upload on save. | v1.5 |
@@ -118,7 +118,7 @@
 | `[x]` | **JSON Export & Import** | Full inventory export and safe merging into root or sub-groups. | v1.0 |
 | `[x]` | **Command Palette (`Cmd/Ctrl + K`)** | Universal spotlight launcher to jump to any host, switch sessions, run snippets, or toggle settings. | v1.1 |
 | `[ ]` | **Curated Theme Gallery & Live Switcher** | 1-click theme gallery with live instant preview across both the application UI and Xterm terminal palettes (*Catppuccin, Tokyo Night, Dracula, Nord, Gruvbox, One Dark*). | v1.4 |
-| `[ ]` | **Reusable Keychain** | First-class stored passwords, keys, and certificates. Rotate a secret once and every host or identity that references it updates. | v1.4 |
+| `[x]` | **Reusable Keychain** | Identities store passwords and keys in the local vault. Rotate a secret once and every host that references that identity uses the new credentials. | v1.8 |
 | `[ ]` | **Host Tags & Labels** | Free-form tags on hosts for search and filters, separate from nested groups. | v1.4 |
 | `[ ]` | **Command Snippets & Quick Scripts** | Library of reusable shell scripts with variable placeholder prompts (e.g. `docker logs {{container}}`). | v1.4 |
 | `[ ]` | **Snippet Packages** | Group related snippets into named packages by task, OS, or environment. | v1.4 |

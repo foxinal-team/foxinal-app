@@ -49,6 +49,24 @@ describe("dialogs and overlays", () => {
       );
       expect(screen.getByText("Deleting…")).toBeInTheDocument();
     });
+
+    it("ignores close while busy", async () => {
+      const user = userEvent.setup();
+      const onClose = vi.fn();
+      render(
+        <ConfirmDeleteDialog
+          open={true}
+          title="Delete Server"
+          message="Deleting..."
+          busy={true}
+          onClose={onClose}
+          onConfirm={vi.fn()}
+        />,
+      );
+
+      await user.keyboard("{Escape}");
+      expect(onClose).not.toHaveBeenCalled();
+    });
   });
 
   describe("NameDialog", () => {
@@ -96,6 +114,7 @@ describe("dialogs and overlays", () => {
       await user.click(submitBtn);
       const input = screen.getByPlaceholderText("Name");
       expect(input).toHaveAttribute("aria-invalid", "true");
+      expect(screen.getByRole("alert")).toHaveTextContent("Enter a name.");
       expect(onSubmit).not.toHaveBeenCalled();
     });
   });

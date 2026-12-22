@@ -84,7 +84,7 @@ export function useTerminalFileEditor() {
 
         const toastId = toast.loading(`Opening ${label} in SFTP editor…`);
         try {
-          const { sessionId, home } = await sftpConnect(session.host);
+          const { sessionId, home } = await sftpConnect(session.host, session.jump);
           remoteSessionIdRef.current = sessionId;
           const resolved = rawPath.startsWith("/")
             ? rawPath

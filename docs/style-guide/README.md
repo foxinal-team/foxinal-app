@@ -18,6 +18,7 @@ Aligned with [`next-style-guide`](https://github.com/alidanial7/next-style-guide
 3. **Reuse Before Redesign**:
    - Always check `src/components/ui/` and `src/components/` before creating new UI primitives or cards.
    - Extend existing components with props/variants rather than duplicating markup.
+   - Form fields use `Field` / `FieldGroup` from `src/components/ui/field.tsx`; validation errors render under the control.
 
 4. **Client-Side Tauri Safety**:
    - Interactive components declare `"use client";`.

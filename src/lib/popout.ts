@@ -60,7 +60,11 @@ function redactHost(host: HostItem): HostItem {
 
 function redactSession(session: TerminalSession): TerminalSession {
   if (session.kind !== "ssh") return session;
-  return { kind: "ssh", host: redactHost(session.host) };
+  return {
+    kind: "ssh",
+    host: redactHost(session.host),
+    jump: session.jump ? redactHost(session.jump) : null,
+  };
 }
 
 function redactLayout(node: TerminalLayoutNode): TerminalLayoutNode {
@@ -87,12 +91,21 @@ export function extractPopoutSecrets(tab: SessionTab): PopoutHostSecret[] {
   for (const leaf of collectLeaves(tab.layout)) {
     if (leaf.session.kind !== "ssh") continue;
     const host = leaf.session.host;
-    if (!host.password && !host.privateKey) continue;
-    byId.set(host.id, {
-      hostId: host.id,
-      password: host.password,
-      privateKey: host.privateKey,
-    });
+    if (host.password || host.privateKey) {
+      byId.set(host.id, {
+        hostId: host.id,
+        password: host.password,
+        privateKey: host.privateKey,
+      });
+    }
+    const jump = leaf.session.jump;
+    if (jump && (jump.password || jump.privateKey)) {
+      byId.set(jump.id, {
+        hostId: jump.id,
+        password: jump.password,
+        privateKey: jump.privateKey,
+      });
+    }
   }
   if (tab.session.kind === "ssh") {
     const host = tab.session.host;
@@ -101,6 +114,14 @@ export function extractPopoutSecrets(tab: SessionTab): PopoutHostSecret[] {
         hostId: host.id,
         password: host.password,
         privateKey: host.privateKey,
+      });
+    }
+    const jump = tab.session.jump;
+    if (jump && (jump.password || jump.privateKey)) {
+      byId.set(jump.id, {
+        hostId: jump.id,
+        password: jump.password,
+        privateKey: jump.privateKey,
       });
     }
   }
@@ -125,7 +146,11 @@ function applySecretsToSession(
   secrets: Map<string, PopoutHostSecret>,
 ): TerminalSession {
   if (session.kind !== "ssh") return session;
-  return { kind: "ssh", host: applySecretsToHost(session.host, secrets) };
+  return {
+    kind: "ssh",
+    host: applySecretsToHost(session.host, secrets),
+    jump: session.jump ? applySecretsToHost(session.jump, secrets) : null,
+  };
 }
 
 function applySecretsToLayout(

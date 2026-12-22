@@ -16,6 +16,8 @@ Foxinal features a dual-pane file manager supporting side-by-side local filesyst
 
 ### 1. Dual-Pane Operations
 - **Left / Right Panes**: Each pane can independently represent a local directory or a remote SFTP connection.
+- **Jump hosts**: SFTP (and health probes) reach a host through its linked bastion using an in-process local forward over the jump SSH session.
+- **SSH switch**: Header **SSH** opens a terminal on the active remote SFTP host; from an SSH tab, **SFTP** opens the explorer on that host.
 - **Navigation**: Path breadcrumbs, parent directory jumping, hidden files toggle, path input bar, and sorting (name, size, modification date, type).
 - **File Management**: Create folder, create file, rename, delete (recursive for directories).
 

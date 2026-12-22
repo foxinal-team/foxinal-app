@@ -9,6 +9,24 @@ import {
 export type InventoryKind = "group" | "host";
 export type HostAuthMethod = "password" | "key";
 
+export type Identity = {
+  id: string;
+  name: string;
+  username: string;
+  authMethod: HostAuthMethod;
+  password: string;
+  privateKey: string;
+  createdAt: number;
+};
+
+export type IdentityInput = {
+  name: string;
+  username: string;
+  authMethod: HostAuthMethod;
+  password: string;
+  privateKey: string;
+};
+
 export type HostConfig = {
   address: string;
   port: number;
@@ -16,6 +34,12 @@ export type HostConfig = {
   authMethod: HostAuthMethod;
   password: string;
   privateKey: string;
+  /** Reusable identity; when set, connect uses the identity credentials. */
+  identityId?: string | null;
+  /** Inventory host used as a single-hop ProxyJump / bastion. */
+  jumpHostId?: string | null;
+  /** Raw OpenSSH ProxyJump spec kept from import when the jump is not linked yet. */
+  proxyJump?: string | null;
   osBadge?: HostOsBadge;
   cloudBadge?: HostCloudBadge;
   detectedOs?: DetectedOsBadge;
@@ -42,6 +66,7 @@ export type InventoryItem = GroupItem | HostItem;
 
 export type InventoryState = {
   items: InventoryItem[];
+  identities: Identity[];
 };
 
 export type HostInput = {
@@ -52,6 +77,9 @@ export type HostInput = {
   authMethod: HostAuthMethod;
   password: string;
   privateKey: string;
+  identityId?: string | null;
+  jumpHostId?: string | null;
+  proxyJump?: string | null;
   osBadge?: HostOsBadge;
   cloudBadge?: HostCloudBadge;
   detectedOs?: DetectedOsBadge;
@@ -67,7 +95,17 @@ export function createId(): string {
 }
 
 export function emptyInventory(): InventoryState {
-  return { items: [] };
+  return { items: [], identities: [] };
+}
+
+export function defaultIdentityInput(): IdentityInput {
+  return {
+    name: "",
+    username: "",
+    authMethod: "password",
+    password: "",
+    privateKey: "",
+  };
 }
 
 export function defaultHostInput(): HostInput {
@@ -95,6 +133,9 @@ export function hostInputFromItem(host: HostItem): HostInput {
     ...(host.cloudBadge ? { cloudBadge: host.cloudBadge } : {}),
     ...(host.detectedOs ? { detectedOs: host.detectedOs } : {}),
     ...(host.detectedCloud ? { detectedCloud: host.detectedCloud } : {}),
+    identityId: host.identityId ?? null,
+    jumpHostId: host.jumpHostId ?? null,
+    proxyJump: host.proxyJump ?? null,
   };
 }
 
@@ -220,13 +261,41 @@ export function matchesInventorySearch(
   );
 }
 
+export function normalizeIdentityInput(input: IdentityInput): IdentityInput | null {
+  const name = input.name.trim();
+  const username = input.username.trim();
+  if (!name || !username) return null;
+  const authMethod = input.authMethod === "key" ? "key" : "password";
+  if (authMethod === "key" && !input.privateKey.trim()) return null;
+  return {
+    name,
+    username,
+    authMethod,
+    password: authMethod === "password" ? input.password : "",
+    privateKey: authMethod === "key" ? input.privateKey.trim() : "",
+  };
+}
+
 export function normalizeHostInput(input: HostInput): HostInput | null {
   const name = input.name.trim() || input.address.trim();
   const address = input.address.trim();
   const username = input.username.trim();
   const port = Number(input.port);
+  const identityId =
+    typeof input.identityId === "string" && input.identityId.trim()
+      ? input.identityId.trim()
+      : null;
+  const jumpHostId =
+    typeof input.jumpHostId === "string" && input.jumpHostId.trim()
+      ? input.jumpHostId.trim()
+      : null;
+  const proxyJump =
+    typeof input.proxyJump === "string" && input.proxyJump.trim()
+      ? input.proxyJump.trim()
+      : null;
 
-  if (!address || !username) return null;
+  if (!address) return null;
+  if (!username && !identityId) return null;
   if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
 
   return {
@@ -237,6 +306,9 @@ export function normalizeHostInput(input: HostInput): HostInput | null {
     authMethod: input.authMethod === "key" ? "key" : "password",
     password: input.authMethod === "password" ? input.password : "",
     privateKey: input.authMethod === "key" ? input.privateKey.trim() : "",
+    identityId,
+    jumpHostId,
+    proxyJump,
     ...(input.osBadge ? { osBadge: input.osBadge } : {}),
     ...(input.cloudBadge ? { cloudBadge: input.cloudBadge } : {}),
     ...(input.detectedOs ? { detectedOs: input.detectedOs } : {}),

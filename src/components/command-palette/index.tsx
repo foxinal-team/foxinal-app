@@ -48,7 +48,7 @@ type CommandPaletteProps = {
   onConnectHost: (host: HostItem) => void;
   onOpenSftpHost?: (host: HostItem) => void;
   onOpenLocalTerminal: () => void;
-  onOpenView: (view: "dashboard" | "sftp") => void;
+  onOpenView: (view: "dashboard" | "sftp" | "tunnels" | "keys") => void;
   onOpenNewHost: () => void;
   onOpenNewGroup: () => void;
   onOpenImport: () => void;
@@ -137,6 +137,26 @@ export function CommandPalette({
       icon: <IconFolderShare {...itemIconProps} className="text-fox" />,
       keywords: ["sftp", "files", "transfer", "explorer", "upload", "download"],
       onSelect: () => onOpenView("sftp"),
+    });
+
+    list.push({
+      id: "nav-tunnels",
+      category: "Navigation",
+      title: "Go to Tunnels",
+      subtitle: "Local, remote, and SOCKS forwards",
+      icon: <IconPlugConnected {...itemIconProps} className="text-fox" />,
+      keywords: ["tunnels", "forward", "socks", "proxy"],
+      onSelect: () => onOpenView("tunnels"),
+    });
+
+    list.push({
+      id: "nav-keys",
+      category: "Navigation",
+      title: "Go to Identities",
+      subtitle: "Reusable usernames and keys",
+      icon: <IconServer {...itemIconProps} className="text-fox" />,
+      keywords: ["identities", "keys", "keychain", "credentials"],
+      onSelect: () => onOpenView("keys"),
     });
 
     list.push({

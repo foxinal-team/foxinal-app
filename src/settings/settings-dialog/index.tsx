@@ -21,6 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Field, fieldControlProps } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -57,6 +58,7 @@ import { APP_NAME, APP_VERSION } from "@/lib/version";
 import {
   hasMasterPassword,
   MASTER_PASSWORD_MIN_LENGTH,
+  validateMasterPasswordInput,
 } from "@/security/masterPassword";
 import {
   AUTO_LOCK_MINUTE_OPTIONS,
@@ -77,7 +79,6 @@ import {
   TERMINAL_THEMES,
   fontFamilyForId,
   isHostHealthEnabled,
-  normalizeScrollback,
   resolveTerminalTheme,
   themeAccentColors,
   type TerminalPrefs,
@@ -85,7 +86,10 @@ import {
   type XtermTheme,
 } from "@/settings/terminalPrefs";
 import {
+  AUTO_RECONNECT_ATTEMPTS_MAX,
   DEFAULT_CONNECTION_PREFS,
+  SERVER_ALIVE_COUNT_MAX,
+  SERVER_ALIVE_INTERVAL_MAX,
   type ConnectionPrefs,
 } from "@/settings/connectionPrefs";
 import { KnownHostsSection } from "./known-hosts-section";
@@ -144,7 +148,31 @@ const SETTINGS_TAB_TRIGGER_CLASS = cn(
   "dark:data-active:!border-transparent dark:data-active:!bg-surface-solid dark:data-active:!text-ink",
 );
 
-const FIELD_LABEL_CLASS = "text-[0.78rem] font-semibold";
+const SELECT_TRIGGER_CLASS =
+  "!h-10 w-full min-w-0 rounded-[var(--radius-sm)] border-line bg-[var(--field-bg)]";
+
+type TermErrors = {
+  scrollback?: string;
+  aliveInterval?: string;
+  aliveCount?: string;
+  reconnectAttempts?: string;
+  reconnectDelay?: string;
+};
+
+type SecurityErrors = {
+  current?: string;
+  next?: string;
+  confirm?: string;
+  remove?: string;
+};
+
+function intOrNaN(raw: string): number {
+  return raw.trim() === "" ? Number.NaN : Number(raw);
+}
+
+function finiteValue(value: number): number | "" {
+  return Number.isFinite(value) ? value : "";
+}
 
 const SETTINGS_SECTION_CLASS = cn(
   "mt-0 flex min-h-[26rem] flex-col gap-[0.85rem]",
@@ -158,6 +186,7 @@ type SettingsDialogProps = {
   terminalPrefs: TerminalPrefs;
   connectionPrefs: ConnectionPrefs;
   inventoryItems: InventoryItem[];
+  inventoryIdentities?: import("@/inventory/types").Identity[];
   securityEnabled: boolean;
   securityPrefs: SecurityPrefs;
   onChangeTerminalPrefs: (prefs: TerminalPrefs) => void;
@@ -174,6 +203,7 @@ export function SettingsDialog({
   terminalPrefs,
   connectionPrefs,
   inventoryItems,
+  inventoryIdentities = [],
   securityEnabled,
   securityPrefs,
   onChangeTerminalPrefs,
@@ -191,6 +221,8 @@ export function SettingsDialog({
   const [nextPassword, setNextPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [removePassword, setRemovePassword] = useState("");
+  const [termErrors, setTermErrors] = useState<TermErrors>({});
+  const [securityErrors, setSecurityErrors] = useState<SecurityErrors>({});
   const [securityBusy, setSecurityBusy] = useState(false);
   const [updateBusy, setUpdateBusy] = useState(false);
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(
@@ -199,22 +231,28 @@ export function SettingsDialog({
   const [bodyHeight, setBodyHeight] = useState<number | undefined>(undefined);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const bodyInnerRef = useRef<HTMLDivElement | null>(null);
+  const terminalPrefsRef = useRef(terminalPrefs);
+  const connectionPrefsRef = useRef(connectionPrefs);
+  terminalPrefsRef.current = terminalPrefs;
+  connectionPrefsRef.current = connectionPrefs;
 
   useEffect(() => {
     if (!open) return;
     setSection("terminal");
-    setDraft(terminalPrefs);
-    setConnDraft(connectionPrefs);
+    setDraft(terminalPrefsRef.current);
+    setConnDraft(connectionPrefsRef.current);
     setSecurityOn(hasMasterPassword());
     setCurrentPassword("");
     setNextPassword("");
     setConfirmPassword("");
     setRemovePassword("");
+    setTermErrors({});
+    setSecurityErrors({});
     setUpdateResult(null);
     setUpdateBusy(false);
     setBodyHeight(undefined);
     setThemeMenuOpen(false);
-  }, [open, terminalPrefs, connectionPrefs]);
+  }, [open]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -239,7 +277,8 @@ export function SettingsDialog({
     connDraft.autoReconnectMaxAttempts !==
       connectionPrefs.autoReconnectMaxAttempts ||
     connDraft.autoReconnectBaseDelayMs !==
-      connectionPrefs.autoReconnectBaseDelayMs;
+      connectionPrefs.autoReconnectBaseDelayMs ||
+    connDraft.restoreLastSession !== connectionPrefs.restoreLastSession;
 
   const dirty =
     draft.fontId !== terminalPrefs.fontId ||
@@ -264,7 +303,8 @@ export function SettingsDialog({
     connDraft.autoReconnectMaxAttempts ===
       DEFAULT_CONNECTION_PREFS.autoReconnectMaxAttempts &&
     connDraft.autoReconnectBaseDelayMs ===
-      DEFAULT_CONNECTION_PREFS.autoReconnectBaseDelayMs;
+      DEFAULT_CONNECTION_PREFS.autoReconnectBaseDelayMs &&
+    connDraft.restoreLastSession === DEFAULT_CONNECTION_PREFS.restoreLastSession;
 
   const previewTheme = resolveTerminalTheme(draft.theme, appTheme);
   const previewThemeLabel =
@@ -276,9 +316,61 @@ export function SettingsDialog({
     value: TerminalPrefs[K],
   ) {
     setDraft((prev) => ({ ...prev, [key]: value }));
+    if (key === "scrollback") {
+      setTermErrors((prev) =>
+        prev.scrollback ? { ...prev, scrollback: undefined } : prev,
+      );
+    }
   }
 
   function applyTerminal() {
+    const next: TermErrors = {};
+    if (
+      !Number.isInteger(draft.scrollback) ||
+      draft.scrollback < 0 ||
+      draft.scrollback > TERMINAL_SCROLLBACK_INPUT_MAX
+    ) {
+      next.scrollback = `Scrollback must be a whole number from 0 to ${TERMINAL_SCROLLBACK_INPUT_MAX.toLocaleString()}.`;
+    }
+    if (connDraft.serverAliveInterval !== 0) {
+      if (
+        !Number.isInteger(connDraft.serverAliveInterval) ||
+        connDraft.serverAliveInterval < 1 ||
+        connDraft.serverAliveInterval > SERVER_ALIVE_INTERVAL_MAX
+      ) {
+        next.aliveInterval = `Interval must be between 1 and ${SERVER_ALIVE_INTERVAL_MAX} seconds.`;
+      }
+      if (
+        !Number.isInteger(connDraft.serverAliveCountMax) ||
+        connDraft.serverAliveCountMax < 1 ||
+        connDraft.serverAliveCountMax > SERVER_ALIVE_COUNT_MAX
+      ) {
+        next.aliveCount = `Missed probes must be between 1 and ${SERVER_ALIVE_COUNT_MAX}.`;
+      }
+    }
+    if (connDraft.autoReconnect) {
+      if (
+        !Number.isInteger(connDraft.autoReconnectMaxAttempts) ||
+        connDraft.autoReconnectMaxAttempts < 1 ||
+        connDraft.autoReconnectMaxAttempts > AUTO_RECONNECT_ATTEMPTS_MAX
+      ) {
+        next.reconnectAttempts = `Max attempts must be between 1 and ${AUTO_RECONNECT_ATTEMPTS_MAX}.`;
+      }
+      const delaySeconds = connDraft.autoReconnectBaseDelayMs / 1000;
+      if (
+        !Number.isFinite(delaySeconds) ||
+        delaySeconds < 0.25 ||
+        delaySeconds > 30
+      ) {
+        next.reconnectDelay = "Base delay must be between 0.25 and 30 seconds.";
+      }
+    }
+    if (Object.values(next).some(Boolean)) {
+      setTermErrors(next);
+      setSection("terminal");
+      return;
+    }
+    setTermErrors({});
     onChangeTerminalPrefs(draft);
     onChangeConnectionPrefs(connDraft);
     toast.success("Terminal preferences saved");
@@ -288,11 +380,13 @@ export function SettingsDialog({
   function resetDraftToDefaults() {
     setDraft({ ...DEFAULT_TERMINAL_PREFS });
     setConnDraft({ ...DEFAULT_CONNECTION_PREFS });
+    setTermErrors({});
   }
 
   function discardTerminalDraft() {
     setDraft({ ...terminalPrefs });
     setConnDraft({ ...connectionPrefs });
+    setTermErrors({});
   }
 
   function updateConnDraft<K extends keyof ConnectionPrefs>(
@@ -300,6 +394,14 @@ export function SettingsDialog({
     value: ConnectionPrefs[K],
   ) {
     setConnDraft((prev) => ({ ...prev, [key]: value }));
+    setTermErrors((prev) => {
+      const next = { ...prev };
+      if (key === "serverAliveInterval") next.aliveInterval = undefined;
+      if (key === "serverAliveCountMax") next.aliveCount = undefined;
+      if (key === "autoReconnectMaxAttempts") next.reconnectAttempts = undefined;
+      if (key === "autoReconnectBaseDelayMs") next.reconnectDelay = undefined;
+      return next;
+    });
   }
 
   function requestClose() {
@@ -316,6 +418,7 @@ export function SettingsDialog({
     setNextPassword("");
     setConfirmPassword("");
     setRemovePassword("");
+    setSecurityErrors({});
   }
 
   function updateSecurityPrefs(patch: Partial<SecurityPrefs>) {
@@ -326,28 +429,44 @@ export function SettingsDialog({
 
   async function handleSetMasterPassword(e: FormEvent) {
     e.preventDefault();
-
+    const nextErrors: SecurityErrors = {};
     if (securityOn && !currentPassword) {
-      toast.error("Enter your current master password.");
-      return;
+      nextErrors.current = "Enter your current master password.";
     }
-
-    if (nextPassword !== confirmPassword) {
-      toast.error("New passwords do not match.");
+    const passwordError = validateMasterPasswordInput(nextPassword);
+    if (passwordError) nextErrors.next = passwordError;
+    if (!confirmPassword) {
+      nextErrors.confirm = "Confirm the new master password.";
+    } else if (nextPassword !== confirmPassword) {
+      nextErrors.confirm = "New passwords do not match.";
+    }
+    if (nextErrors.current || nextErrors.next || nextErrors.confirm) {
+      setSecurityErrors(nextErrors);
       return;
     }
 
     setSecurityBusy(true);
+    setSecurityErrors({});
     try {
       const result = securityOn
         ? await changeMasterPassword(
             currentPassword,
             nextPassword,
-            inventoryItems,
+            { items: inventoryItems, identities: inventoryIdentities },
           )
-        : await enableMasterPassword(nextPassword, inventoryItems);
+        : await enableMasterPassword(nextPassword, {
+            items: inventoryItems,
+            identities: inventoryIdentities,
+          });
       if (!result.ok) {
-        toast.error(result.error);
+        const lower = result.error.toLowerCase();
+        if (lower.includes("least") || lower.includes("character")) {
+          setSecurityErrors({ next: result.error });
+        } else if (securityOn) {
+          setSecurityErrors({ current: result.error });
+        } else {
+          toast.error(result.error);
+        }
         return;
       }
       setSecurityOn(true);
@@ -368,18 +487,19 @@ export function SettingsDialog({
     e?.preventDefault();
 
     if (!removePassword) {
-      toast.error("Enter your master password to remove it.");
+      setSecurityErrors({ remove: "Enter your master password to remove it." });
       return;
     }
 
     setSecurityBusy(true);
+    setSecurityErrors({});
     try {
       const result = await disableMasterPassword(
         removePassword,
-        inventoryItems,
+        { items: inventoryItems, identities: inventoryIdentities },
       );
       if (!result.ok) {
-        toast.error(result.error);
+        setSecurityErrors({ remove: result.error });
         return;
       }
       setSecurityOn(false);
@@ -602,20 +722,14 @@ export function SettingsDialog({
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
-                  <div className="flex flex-col gap-1.5">
-                    <Label
-                      htmlFor="term-font"
-                      className="text-[0.78rem] font-semibold"
-                    >
-                      Font
-                    </Label>
+                  <Field label="Font" htmlFor="term-font">
                     <Select
                       value={draft.fontId}
                       onValueChange={(value) => updateDraft("fontId", value)}
                     >
                       <SelectTrigger
                         id="term-font"
-                        className="!h-10 w-full min-w-0 rounded-[var(--radius-sm)] border-line bg-[var(--field-bg)]"
+                        className={SELECT_TRIGGER_CLASS}
                       >
                         <SelectValue />
                       </SelectTrigger>
@@ -627,18 +741,19 @@ export function SettingsDialog({
                         ))}
                       </SelectContent>
                     </Select>
-                  </div>
+                  </Field>
 
-                  <div className="flex flex-col gap-1.5">
-                    <Label
-                      htmlFor="term-size"
-                      className="text-[0.78rem] font-semibold"
-                    >
-                      Size{" "}
-                      <em className="ml-[0.35rem] not-italic font-bold text-fox">
-                        {draft.fontSize}px
-                      </em>
-                    </Label>
+                  <Field
+                    htmlFor="term-size"
+                    label={
+                      <>
+                        Size{" "}
+                        <em className="ml-[0.35rem] not-italic font-bold text-fox">
+                          {draft.fontSize}px
+                        </em>
+                      </>
+                    }
+                  >
                     <div className="flex h-10 items-center">
                       <Slider
                         id="term-size"
@@ -652,51 +767,28 @@ export function SettingsDialog({
                         className="py-1"
                       />
                     </div>
-                  </div>
+                  </Field>
                 </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center gap-1">
-                    <Label
-                      htmlFor="term-scrollback"
-                      className="text-[0.78rem] font-semibold"
-                    >
-                      Scrollback lines
-                    </Label>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          className="size-6 text-ink-muted hover:text-ink"
-                          aria-label="About scrollback lines"
-                        >
-                          <IconInfoCircle size={15} stroke={1.75} aria-hidden />
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent
-                        align="start"
-                        className="w-[min(18rem,calc(100vw-2rem))] space-y-1.5 p-3"
-                      >
-                        <p className="m-0 text-[0.8rem] font-semibold text-ink">
-                          Scrollback buffer
-                        </p>
-                        <p className="m-0 text-[0.75rem] leading-snug text-ink-muted">
-                          How many lines to keep above the visible terminal so
-                          you can scroll up through history. Higher values use
-                          more memory.
-                        </p>
-                        <p className="m-0 text-[0.75rem] leading-snug text-ink-muted">
-                          Set to{" "}
-                          <span className="font-semibold text-ink">0</span> for
-                          the maximum buffer (
-                          {TERMINAL_SCROLLBACK_INPUT_MAX.toLocaleString()}{" "}
-                          lines).
-                        </p>
-                      </PopoverContent>
-                    </Popover>
-                  </div>
+                <Field
+                  htmlFor="term-scrollback"
+                  error={termErrors.scrollback}
+                  label="Scrollback lines"
+                  helpTitle="Scrollback buffer"
+                  help={
+                    <>
+                      <p>
+                        How many lines to keep above the visible terminal so you
+                        can scroll up through history. Higher values use more
+                        memory.
+                      </p>
+                      <p>
+                        Set to <strong>0</strong> for the maximum buffer (
+                        {TERMINAL_SCROLLBACK_INPUT_MAX.toLocaleString()} lines).
+                      </p>
+                    </>
+                  }
+                >
                   <Input
                     id="term-scrollback"
                     type="number"
@@ -704,21 +796,14 @@ export function SettingsDialog({
                     min={0}
                     max={TERMINAL_SCROLLBACK_INPUT_MAX}
                     step={1000}
-                    value={draft.scrollback}
-                    onChange={(e) => {
-                      const raw = e.currentTarget.value;
-                      if (raw.trim() === "") {
-                        updateDraft("scrollback", 0);
-                        return;
-                      }
-                      updateDraft(
-                        "scrollback",
-                        normalizeScrollback(Number(raw)),
-                      );
-                    }}
+                    value={finiteValue(draft.scrollback)}
+                    onChange={(e) =>
+                      updateDraft("scrollback", intOrNaN(e.target.value))
+                    }
                     className="h-10"
+                    {...fieldControlProps("term-scrollback", termErrors.scrollback)}
                   />
-                </div>
+                </Field>
 
                 <div className="flex flex-col gap-1.5">
                   <Label
@@ -872,12 +957,12 @@ export function SettingsDialog({
                     </label>
                     <Switch
                       id="ssh-keepalive-switch"
-                      checked={connDraft.serverAliveInterval > 0}
+                      checked={connDraft.serverAliveInterval !== 0}
                       onCheckedChange={(checked) =>
                         updateConnDraft(
                           "serverAliveInterval",
                           checked
-                            ? connDraft.serverAliveInterval > 0
+                            ? connDraft.serverAliveInterval !== 0
                               ? connDraft.serverAliveInterval
                               : DEFAULT_CONNECTION_PREFS.serverAliveInterval
                             : 0,
@@ -889,57 +974,77 @@ export function SettingsDialog({
                   <div
                     className={cn(
                       "grid gap-3 sm:grid-cols-2",
-                      connDraft.serverAliveInterval <= 0 && "opacity-60",
+                      connDraft.serverAliveInterval === 0 && "opacity-60",
                     )}
                   >
-                    <div className="space-y-1.5">
-                      <Label
-                        htmlFor="ssh-alive-interval"
-                        className={FIELD_LABEL_CLASS}
-                      >
-                        Interval (seconds)
-                      </Label>
+                    <Field
+                      label="Interval (seconds)"
+                      htmlFor="ssh-alive-interval"
+                      error={termErrors.aliveInterval}
+                      helpTitle="Keep-alive interval"
+                      help={
+                        <p>
+                          How often Foxinal sends an SSH keep-alive probe while
+                          the session is idle. Shorter intervals detect dead
+                          connections sooner.
+                        </p>
+                      }
+                    >
                       <Input
                         id="ssh-alive-interval"
                         type="number"
                         min={1}
-                        max={300}
-                        disabled={connDraft.serverAliveInterval <= 0}
+                        max={SERVER_ALIVE_INTERVAL_MAX}
+                        disabled={connDraft.serverAliveInterval === 0}
                         value={
-                          connDraft.serverAliveInterval > 0
-                            ? connDraft.serverAliveInterval
-                            : DEFAULT_CONNECTION_PREFS.serverAliveInterval
+                          connDraft.serverAliveInterval === 0
+                            ? DEFAULT_CONNECTION_PREFS.serverAliveInterval
+                            : finiteValue(connDraft.serverAliveInterval)
                         }
                         onChange={(e) =>
                           updateConnDraft(
                             "serverAliveInterval",
-                            Math.max(1, Number(e.currentTarget.value) || 1),
+                            intOrNaN(e.target.value),
                           )
                         }
+                        {...fieldControlProps(
+                          "ssh-alive-interval",
+                          termErrors.aliveInterval,
+                        )}
                       />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label
-                        htmlFor="ssh-alive-count"
-                        className={FIELD_LABEL_CLASS}
-                      >
-                        Max missed probes
-                      </Label>
+                    </Field>
+                    <Field
+                      label="Max missed probes"
+                      htmlFor="ssh-alive-count"
+                      error={termErrors.aliveCount}
+                      helpTitle="Missed probes"
+                      help={
+                        <p>
+                          How many unanswered keep-alive probes before the
+                          session is treated as dropped. Total wait is roughly
+                          interval × this count.
+                        </p>
+                      }
+                    >
                       <Input
                         id="ssh-alive-count"
                         type="number"
                         min={1}
-                        max={20}
-                        disabled={connDraft.serverAliveInterval <= 0}
-                        value={connDraft.serverAliveCountMax}
+                        max={SERVER_ALIVE_COUNT_MAX}
+                        disabled={connDraft.serverAliveInterval === 0}
+                        value={finiteValue(connDraft.serverAliveCountMax)}
                         onChange={(e) =>
                           updateConnDraft(
                             "serverAliveCountMax",
-                            Number(e.currentTarget.value) || 1,
+                            intOrNaN(e.target.value),
                           )
                         }
+                        {...fieldControlProps(
+                          "ssh-alive-count",
+                          termErrors.aliveCount,
+                        )}
                       />
-                    </div>
+                    </Field>
                   </div>
                   <div className="flex items-center justify-between gap-3">
                     <label
@@ -992,35 +1097,50 @@ export function SettingsDialog({
                       !connDraft.autoReconnect && "opacity-60",
                     )}
                   >
-                    <div className="space-y-1.5">
-                      <Label
-                        htmlFor="auto-reconnect-attempts"
-                        className={FIELD_LABEL_CLASS}
-                      >
-                        Max attempts
-                      </Label>
+                    <Field
+                      label="Max attempts"
+                      htmlFor="auto-reconnect-attempts"
+                      error={termErrors.reconnectAttempts}
+                      helpTitle="Reconnect attempts"
+                      help={
+                        <p>
+                          How many times to retry after a ready SSH session
+                          drops. Auth failures and deliberate disconnects are
+                          not retried.
+                        </p>
+                      }
+                    >
                       <Input
                         id="auto-reconnect-attempts"
                         type="number"
                         min={1}
-                        max={20}
+                        max={AUTO_RECONNECT_ATTEMPTS_MAX}
                         disabled={!connDraft.autoReconnect}
-                        value={connDraft.autoReconnectMaxAttempts}
+                        value={finiteValue(connDraft.autoReconnectMaxAttempts)}
                         onChange={(e) =>
                           updateConnDraft(
                             "autoReconnectMaxAttempts",
-                            Number(e.currentTarget.value) || 1,
+                            intOrNaN(e.target.value),
                           )
                         }
+                        {...fieldControlProps(
+                          "auto-reconnect-attempts",
+                          termErrors.reconnectAttempts,
+                        )}
                       />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label
-                        htmlFor="auto-reconnect-delay"
-                        className={FIELD_LABEL_CLASS}
-                      >
-                        Base delay (seconds)
-                      </Label>
+                    </Field>
+                    <Field
+                      label="Base delay (seconds)"
+                      htmlFor="auto-reconnect-delay"
+                      error={termErrors.reconnectDelay}
+                      helpTitle="Reconnect delay"
+                      help={
+                        <p>
+                          Wait before the first retry. Later attempts use
+                          exponential backoff from this base delay.
+                        </p>
+                      }
+                    >
                       <Input
                         id="auto-reconnect-delay"
                         type="number"
@@ -1029,22 +1149,47 @@ export function SettingsDialog({
                         step={0.25}
                         disabled={!connDraft.autoReconnect}
                         value={
-                          Math.round(
-                            (connDraft.autoReconnectBaseDelayMs / 1000) * 100,
-                          ) / 100
+                          Number.isFinite(connDraft.autoReconnectBaseDelayMs)
+                            ? Math.round(
+                                (connDraft.autoReconnectBaseDelayMs / 1000) * 100,
+                              ) / 100
+                            : ""
                         }
                         onChange={(e) => {
-                          const seconds = Number(e.currentTarget.value);
+                          const seconds = intOrNaN(e.target.value);
                           updateConnDraft(
                             "autoReconnectBaseDelayMs",
                             Number.isFinite(seconds)
                               ? Math.round(seconds * 1000)
-                              : DEFAULT_CONNECTION_PREFS.autoReconnectBaseDelayMs,
+                              : Number.NaN,
                           );
                         }}
+                        {...fieldControlProps(
+                          "auto-reconnect-delay",
+                          termErrors.reconnectDelay,
+                        )}
                       />
-                    </div>
+                    </Field>
                   </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-line bg-[var(--field-bg)] p-3">
+                  <label htmlFor="restore-session-switch" className="min-w-0 flex-1 cursor-pointer">
+                    <span className="block text-[0.78rem] font-semibold text-ink">
+                      Restore last session
+                    </span>
+                    <span className="block text-[0.71rem] text-ink-muted">
+                      Reopen previous tabs, splits, and SFTP panes on launch
+                    </span>
+                  </label>
+                  <Switch
+                    id="restore-session-switch"
+                    checked={connDraft.restoreLastSession}
+                    onCheckedChange={(checked) =>
+                      updateConnDraft("restoreLastSession", checked)
+                    }
+                    aria-label="Restore last session"
+                  />
                 </div>
 
                 <OutputRulesSection />
@@ -1112,67 +1257,95 @@ export function SettingsDialog({
                 </div>
 
                 <form
-                  className="flex flex-col gap-3"
+                  className="flex flex-col gap-4"
                   onSubmit={handleSetMasterPassword}
+                  noValidate
                 >
                   {securityOn ? (
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="mp-current" className={FIELD_LABEL_CLASS}>
-                        Current master password
-                      </Label>
+                    <Field
+                      label="Current master password"
+                      htmlFor="mp-current"
+                      error={securityErrors.current}
+                    >
                       <SecretInput
                         id="mp-current"
                         autoComplete="current-password"
                         value={currentPassword}
-                        onChange={(e) =>
-                          setCurrentPassword(e.currentTarget.value)
-                        }
-                        placeholder="Re-enter master password"
+                        onChange={(e) => {
+                          setCurrentPassword(e.target.value);
+                          if (securityErrors.current) {
+                            setSecurityErrors((prev) => ({
+                              ...prev,
+                              current: undefined,
+                            }));
+                          }
+                        }}
                         disabled={securityBusy}
+                        {...fieldControlProps("mp-current", securityErrors.current)}
                       />
-                    </div>
+                    </Field>
                   ) : null}
 
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="mp-new" className={FIELD_LABEL_CLASS}>
-                      {securityOn ? "New master password" : "Master password"}
-                    </Label>
+                  <Field
+                    label={securityOn ? "New master password" : "Master password"}
+                    htmlFor="mp-new"
+                    error={securityErrors.next}
+                    hint={`At least ${MASTER_PASSWORD_MIN_LENGTH} characters.`}
+                    helpTitle="Master password"
+                    help={
+                      <p>
+                        Encrypts your host inventory and identities on this
+                        device. Foxinal never sends it to a server — unlock stays
+                        local.
+                      </p>
+                    }
+                  >
                     <SecretInput
                       id="mp-new"
                       autoComplete="new-password"
                       value={nextPassword}
-                      onChange={(e) => setNextPassword(e.currentTarget.value)}
-                      placeholder={`At least ${MASTER_PASSWORD_MIN_LENGTH} characters`}
+                      onChange={(e) => {
+                        setNextPassword(e.target.value);
+                        if (securityErrors.next) {
+                          setSecurityErrors((prev) => ({
+                            ...prev,
+                            next: undefined,
+                          }));
+                        }
+                      }}
                       disabled={securityBusy}
+                      {...fieldControlProps("mp-new", securityErrors.next, {
+                        hint: true,
+                      })}
                     />
-                  </div>
+                  </Field>
 
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="mp-confirm" className={FIELD_LABEL_CLASS}>
-                      Confirm master password
-                    </Label>
+                  <Field
+                    label="Confirm master password"
+                    htmlFor="mp-confirm"
+                    error={securityErrors.confirm}
+                  >
                     <SecretInput
                       id="mp-confirm"
                       autoComplete="new-password"
                       value={confirmPassword}
-                      onChange={(e) =>
-                        setConfirmPassword(e.currentTarget.value)
-                      }
-                      placeholder="Re-enter master password"
+                      onChange={(e) => {
+                        setConfirmPassword(e.target.value);
+                        if (securityErrors.confirm) {
+                          setSecurityErrors((prev) => ({
+                            ...prev,
+                            confirm: undefined,
+                          }));
+                        }
+                      }}
+
                       disabled={securityBusy}
+                      {...fieldControlProps("mp-confirm", securityErrors.confirm)}
                     />
-                  </div>
+                  </Field>
 
                   <div className="flex flex-wrap gap-[0.45rem]">
-                    <Button
-                      type="submit"
-                      disabled={
-                        securityBusy ||
-                        !nextPassword ||
-                        !confirmPassword ||
-                        (securityOn && !currentPassword)
-                      }
-                    >
+                    <Button type="submit" disabled={securityBusy}>
                       <IconCheck size={16} stroke={1.75} aria-hidden />
                       <span>
                         {securityBusy
@@ -1229,19 +1402,22 @@ export function SettingsDialog({
                     />
                   </div>
 
-                  <div
+                  <Field
                     className={cn(
-                      "flex flex-col gap-1.5",
                       (!securityOn || !securityPrefs.autoLockEnabled) &&
                         "opacity-60",
                     )}
+                    label="Idle timeout"
+                    htmlFor="auto-lock-minutes"
+                    helpTitle="Idle timeout"
+                    help={
+                      <p>
+                        After this much inactivity, Foxinal locks and asks for
+                        the master password again before showing inventory or
+                        sessions.
+                      </p>
+                    }
                   >
-                    <Label
-                      htmlFor="auto-lock-minutes"
-                      className={FIELD_LABEL_CLASS}
-                    >
-                      Idle timeout
-                    </Label>
                     <Select
                       value={String(securityPrefs.autoLockMinutes)}
                       onValueChange={(value) =>
@@ -1253,7 +1429,7 @@ export function SettingsDialog({
                     >
                       <SelectTrigger
                         id="auto-lock-minutes"
-                        className="!h-10 w-full min-w-0 rounded-[var(--radius-sm)] border-line bg-[var(--field-bg)]"
+                        className={SELECT_TRIGGER_CLASS}
                       >
                         <SelectValue />
                       </SelectTrigger>
@@ -1265,7 +1441,7 @@ export function SettingsDialog({
                         ))}
                       </SelectContent>
                     </Select>
-                  </div>
+                  </Field>
 
                   <div className="flex items-center justify-between gap-3">
                     <label
@@ -1297,32 +1473,40 @@ export function SettingsDialog({
 
                 {securityOn ? (
                   <form
-                    className="flex flex-col gap-3 border-t border-line pt-3"
+                    className="flex flex-col gap-4 border-t border-line pt-3"
                     onSubmit={(e) => void handleRemoveMasterPassword(e)}
+                    noValidate
                   >
                     <p className="m-0 text-[0.8125rem] leading-snug text-ink-muted">
                       Removing the master password decrypts inventory to
                       plaintext and opens Foxinal unlocked.
                     </p>
-                    <div className="flex flex-col gap-1.5">
-                      <Label htmlFor="mp-remove" className={FIELD_LABEL_CLASS}>
-                        Confirm master password
-                      </Label>
+                    <Field
+                      label="Confirm master password"
+                      htmlFor="mp-remove"
+                      error={securityErrors.remove}
+                    >
                       <SecretInput
                         id="mp-remove"
                         autoComplete="current-password"
                         value={removePassword}
-                        onChange={(e) =>
-                          setRemovePassword(e.currentTarget.value)
-                        }
-                        placeholder="Re-enter master password"
+                        onChange={(e) => {
+                          setRemovePassword(e.target.value);
+                          if (securityErrors.remove) {
+                            setSecurityErrors((prev) => ({
+                              ...prev,
+                              remove: undefined,
+                            }));
+                          }
+                        }}
                         disabled={securityBusy}
+                        {...fieldControlProps("mp-remove", securityErrors.remove)}
                       />
-                    </div>
+                    </Field>
                     <Button
                       type="submit"
                       variant="destructive"
-                      disabled={securityBusy || !removePassword.trim()}
+                      disabled={securityBusy}
                     >
                       <span>
                         {securityBusy ? "Removing…" : "Remove master password"}

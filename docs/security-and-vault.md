@@ -30,7 +30,7 @@ All client-side cryptographic routines utilize the standard **Web Crypto API** (
 2. **Encrypted Vault Mode**:
    - Master Password is set by the user (Settings → Security).
    - Verifier + salt + iterations live in `foxinal-master-password` (never the AES key itself on v2).
-   - The entire inventory is serialized to JSON, encrypted with AES-GCM, and stored as `foxinal-inventory-vault`.
+   - The entire inventory (hosts, groups, and identities) is serialized to JSON, encrypted with AES-GCM, and stored as `foxinal-inventory-vault`.
    - Plaintext `foxinal-inventory` is wiped when encryption is enabled.
 
 ---

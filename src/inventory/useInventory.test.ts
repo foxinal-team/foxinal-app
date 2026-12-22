@@ -187,4 +187,49 @@ describe("useInventory hook", () => {
     });
     expect(result.current.items).toEqual([]);
   });
+
+  it("creates, updates, and rejects duplicate identities", () => {
+    const { result } = renderHook(() => useInventory(null, []));
+
+    act(() => {
+      const created = result.current.createIdentity({
+        name: "prod",
+        username: "deploy",
+        authMethod: "password",
+        password: "",
+        privateKey: "",
+      });
+      expect(created.ok).toBe(true);
+    });
+    expect(result.current.identities).toHaveLength(1);
+
+    act(() => {
+      const duplicate = result.current.createIdentity({
+        name: "PROD",
+        username: "other",
+        authMethod: "password",
+        password: "",
+        privateKey: "",
+      });
+      expect(duplicate.ok).toBe(false);
+    });
+
+    const id = result.current.identities[0].id;
+    act(() => {
+      const updated = result.current.updateIdentity(id, {
+        name: "staging",
+        username: "deploy",
+        authMethod: "password",
+        password: "",
+        privateKey: "",
+      });
+      expect(updated.ok).toBe(true);
+    });
+    expect(result.current.identities[0].name).toBe("staging");
+
+    act(() => {
+      result.current.deleteIdentity(id);
+    });
+    expect(result.current.identities).toHaveLength(0);
+  });
 });

@@ -85,7 +85,10 @@ export async function fsWriteTextFile(
   await invoke("fs_write_text_file", { path, contents });
 }
 
-export async function sftpConnect(host: HostItem): Promise<SftpConnectResult> {
+export async function sftpConnect(
+  host: HostItem,
+  jump?: HostItem | null,
+): Promise<SftpConnectResult> {
   return invoke<SftpConnectResult>("sftp_connect", {
     address: host.address,
     port: host.port,
@@ -93,6 +96,16 @@ export async function sftpConnect(host: HostItem): Promise<SftpConnectResult> {
     authMethod: host.authMethod,
     password: host.password,
     privateKey: host.privateKey,
+    ...(jump
+      ? {
+          jumpAddress: jump.address,
+          jumpPort: jump.port,
+          jumpUsername: jump.username,
+          jumpAuthMethod: jump.authMethod,
+          jumpPassword: jump.password,
+          jumpPrivateKey: jump.privateKey,
+        }
+      : {}),
   });
 }
 

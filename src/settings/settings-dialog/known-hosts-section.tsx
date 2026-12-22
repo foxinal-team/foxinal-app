@@ -54,7 +54,7 @@ export function KnownHostsSection({
     setLoadError(null);
     try {
       const next = await listKnownHosts();
-      setEntries(next);
+      setEntries(Array.isArray(next) ? next : []);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Could not load trusted hosts.";
@@ -148,7 +148,7 @@ export function KnownHostsSection({
         <Input
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.currentTarget.value)}
+          onChange={(e) => setQuery(e.target.value)}
           placeholder="Search hosts or fingerprints…"
           className="h-9"
           aria-label="Search trusted hosts"

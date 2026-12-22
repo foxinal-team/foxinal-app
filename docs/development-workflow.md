@@ -47,6 +47,8 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 Frontend unit tests enforce strict code quality thresholds (minimum 80% line and function coverage) across inventory management, vault encryption, SFTP client APIs, terminal sessions, and core dialogs.
 
+Form and dialog tests live next to the component (`<name>.test.tsx`). Cover the process: first keystroke shows no field error, a parent re-render with a cloned entity keeps in-progress input, invalid submit shows the error under the field, typing clears that error, and a valid save succeeds.
+
 ### Building & Packaging
 ```bash
 # Type check and build web assets

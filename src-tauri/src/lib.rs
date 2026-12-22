@@ -10,6 +10,7 @@ mod health;
 mod known_hosts;
 mod popout;
 mod sftp;
+mod tunnels;
 
 use sftp::{
     cancel_sftp_transfer, fs_create_file, fs_get_properties, fs_home_dir, fs_list_dir, fs_mkdir,
@@ -211,6 +212,11 @@ fn prepare_ssh_launch(
     server_alive_interval: Option<u32>,
     server_alive_count_max: Option<u32>,
     tcp_keep_alive: Option<bool>,
+    jump_address: Option<String>,
+    jump_port: Option<u16>,
+    jump_username: Option<String>,
+    jump_auth_method: Option<String>,
+    jump_private_key: Option<String>,
 ) -> Result<SshLaunch, String> {
     let address = address.trim();
     let username = username.trim();
@@ -251,6 +257,32 @@ fn prepare_ssh_launch(
         None
     };
 
+    let jump_temp_key = if let Some(jump_key) = jump_private_key.as_deref() {
+        if jump_auth_method.as_deref() == Some("key") {
+            let key = jump_key.trim();
+            if key.is_empty() {
+                return Err("Jump host private key is empty.".into());
+            }
+            let path = write_temp_private_key(key)?;
+            cleanup_paths.push(path.display().to_string());
+            Some(path)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    let proxy_command = build_jump_proxy_command(
+        jump_address.as_deref(),
+        jump_port,
+        jump_username.as_deref(),
+        jump_auth_method.as_deref(),
+        jump_temp_key.as_deref(),
+        &known_hosts,
+        global_known_hosts_null(),
+    )?;
+
     let args = build_ssh_launch_args(
         port,
         &known_hosts,
@@ -262,6 +294,7 @@ fn prepare_ssh_launch(
         server_alive_interval.unwrap_or(30),
         server_alive_count_max.unwrap_or(3).max(1),
         tcp_keep_alive.unwrap_or(true),
+        proxy_command.as_deref(),
     );
 
     let env = HashMap::new();
@@ -285,6 +318,7 @@ fn build_ssh_launch_args(
     server_alive_interval: u32,
     server_alive_count_max: u32,
     tcp_keep_alive: bool,
+    proxy_command: Option<&str>,
 ) -> Vec<String> {
     let mut args = vec![
         "-p".to_string(),
@@ -309,6 +343,11 @@ fn build_ssh_launch_args(
         ),
         "-tt".to_string(),
     ];
+
+    if let Some(proxy) = proxy_command {
+        args.push("-o".to_string());
+        args.push(format!("ProxyCommand={proxy}"));
+    }
 
     if auth_method == "key" {
         if let Some(path) = temp_key_path {
@@ -401,6 +440,69 @@ fn clear_all_ssh_known_hosts(app: AppHandle) -> Result<(), String> {
     known_hosts::clear_all_entries(&path)
 }
 
+fn shell_quote(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "'\\''"))
+}
+
+fn build_jump_proxy_command(
+    jump_address: Option<&str>,
+    jump_port: Option<u16>,
+    jump_username: Option<&str>,
+    jump_auth_method: Option<&str>,
+    jump_key_path: Option<&std::path::Path>,
+    known_hosts: &std::path::Path,
+    global_known_hosts: &str,
+) -> Result<Option<String>, String> {
+    let Some(address) = jump_address.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Ok(None);
+    };
+    let username = jump_username.unwrap_or("").trim();
+    if username.is_empty() {
+        return Err("Jump host username is required.".into());
+    }
+    let port = jump_port.unwrap_or(22);
+    if port == 0 {
+        return Err("Invalid jump host port.".into());
+    }
+
+    let program = if cfg!(windows) { "ssh.exe" } else { "ssh" };
+    let mut parts = vec![
+        program.to_string(),
+        "-W".to_string(),
+        "[%h]:%p".to_string(),
+        "-p".to_string(),
+        port.to_string(),
+        "-o".to_string(),
+        "StrictHostKeyChecking=accept-new".to_string(),
+        "-o".to_string(),
+        format!("UserKnownHostsFile={}", known_hosts.display()),
+        "-o".to_string(),
+        format!("GlobalKnownHostsFile={global_known_hosts}"),
+    ];
+
+    if jump_auth_method == Some("key") {
+        let path = jump_key_path.ok_or_else(|| "Jump host private key is missing.".to_string())?;
+        parts.push("-i".to_string());
+        parts.push(path.display().to_string());
+        parts.push("-o".to_string());
+        parts.push("IdentitiesOnly=yes".to_string());
+    } else {
+        parts.push("-o".to_string());
+        parts.push("PreferredAuthentications=password,keyboard-interactive".to_string());
+        parts.push("-o".to_string());
+        parts.push("PubkeyAuthentication=no".to_string());
+    }
+
+    parts.push(format!("{username}@{address}"));
+    Ok(Some(
+        parts
+            .iter()
+            .map(|part| shell_quote(part))
+            .collect::<Vec<_>>()
+            .join(" "),
+    ))
+}
+
 fn write_temp_private_key(private_key: &str) -> Result<PathBuf, String> {
     let mut path = std::env::temp_dir();
     path.push(format!("foxinal-ssh-{}.key", uuid_like()));
@@ -471,6 +573,7 @@ pub fn run() {
         .manage(SftpState::default())
         .manage(health::HealthState::default())
         .manage(popout::PopoutSecretStore::default())
+        .manage(tunnels::TunnelState::default())
         .invoke_handler(tauri::generate_handler![
             greet,
             default_shell,
@@ -525,7 +628,10 @@ pub fn run() {
             transfer_entries,
             health::host_health_snapshot,
             health::host_health_disconnect,
-            health::local_health_snapshot
+            health::local_health_snapshot,
+            tunnels::start_ssh_tunnel,
+            tunnels::stop_ssh_tunnel,
+            tunnels::list_ssh_tunnels
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -657,6 +763,7 @@ mod tests {
             30,
             3,
             true,
+            None,
         );
 
         assert!(args.contains(&"-p".to_string()));
@@ -683,6 +790,7 @@ mod tests {
             0,
             5,
             false,
+            None,
         );
         assert!(args.contains(&"ServerAliveInterval=0".to_string()));
         assert!(args.contains(&"ServerAliveCountMax=5".to_string()));
@@ -704,6 +812,7 @@ mod tests {
             30,
             3,
             true,
+            None,
         );
 
         assert!(args.contains(&"2222".to_string()));
@@ -711,6 +820,26 @@ mod tests {
         assert!(args.contains(&"/tmp/test.key".to_string()));
         assert!(args.contains(&"IdentitiesOnly=yes".to_string()));
         assert_eq!(args.last().unwrap(), "admin@server.com");
+    }
+
+    #[test]
+    fn test_build_ssh_launch_args_proxy_command() {
+        let known_hosts = std::path::Path::new("/tmp/known_hosts");
+        let args = build_ssh_launch_args(
+            22,
+            known_hosts,
+            "/dev/null",
+            "password",
+            None,
+            "ubuntu",
+            "10.0.0.8",
+            30,
+            3,
+            true,
+            Some("ssh -W '[%h]:%p' bastion"),
+        );
+        assert!(args.iter().any(|arg| arg.starts_with("ProxyCommand=")));
+        assert_eq!(args.last().unwrap(), "ubuntu@10.0.0.8");
     }
 
     #[test]

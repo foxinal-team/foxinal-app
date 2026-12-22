@@ -16,6 +16,8 @@ export type ConnectionPrefs = {
   autoReconnectMaxAttempts: number;
   /** Base delay (ms) before the first auto-reconnect; doubles each attempt. */
   autoReconnectBaseDelayMs: number;
+  /** Reopen previous tabs, splits, and SFTP panes on launch. */
+  restoreLastSession: boolean;
 };
 
 export const CONNECTION_PREFS_KEY = "foxinal-connection-prefs";
@@ -27,6 +29,7 @@ export const DEFAULT_CONNECTION_PREFS: ConnectionPrefs = {
   autoReconnect: true,
   autoReconnectMaxAttempts: 5,
   autoReconnectBaseDelayMs: 1000,
+  restoreLastSession: true,
 };
 
 export const SERVER_ALIVE_INTERVAL_MAX = 300;
@@ -84,6 +87,10 @@ export function normalizeConnectionPrefs(
       250,
       AUTO_RECONNECT_BASE_DELAY_MAX_MS,
     ),
+    restoreLastSession:
+      typeof partial.restoreLastSession === "boolean"
+        ? partial.restoreLastSession
+        : base.restoreLastSession,
   };
 }
 

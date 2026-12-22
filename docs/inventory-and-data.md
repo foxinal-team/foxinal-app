@@ -44,10 +44,30 @@ interface Host {
   cloudBadge?: HostCloudBadge;  // Manual override, "auto", or "none"
   detectedOs?: DetectedOsBadge; // Auto-detected on SSH connect
   detectedCloud?: DetectedCloudBadge; // Auto-detected via local DMI/container probe
+  identityId?: string | null;   // reusable identity in the vault
+  jumpHostId?: string | null;  // single-hop bastion from inventory
+  proxyJump?: string | null;   // raw OpenSSH ProxyJump when not linked yet
   createdAt: number;
   updatedAt: number;
 }
 ```
+
+### Identities
+Stored beside `items` in the inventory / vault payload:
+
+```typescript
+interface Identity {
+  id: string;
+  name: string;
+  username: string;
+  authMethod: 'password' | 'key';
+  password?: string;
+  privateKey?: string;
+  createdAt: number;
+}
+```
+
+Hosts may set `identityId`. Connect, SFTP, health, and tunnels overlay the identity credentials. Editing an identity updates every linked host.
 
 ### 2. Group (`Group`)
 ```typescript
@@ -67,7 +87,7 @@ interface Group {
 
 - **JSON Export**: Exports full inventory (with optional inclusion/exclusion of credentials) formatted with schema versioning. Writes directly to the user's `Downloads` folder using `write_export_file`.
 - **JSON Import**: Validates schema and resolves group hierarchy collisions.
-- **SSH Config Import** (`src/inventory/ssh-config.ts`, `src/inventory/ssh-import.ts`): Import dialog can read `~/.ssh/config` or another OpenSSH config. Parses `Host`, `HostName`, `User`, `Port`, `IdentityFile`, and `Include` (no globs). `Host *` supplies defaults; wildcard aliases and `Match` blocks are skipped. Concrete hosts land in an `SSH config` group in the current folder. Duplicate `user@address:port` entries are skipped. Unencrypted `IdentityFile` PEMs are copied into the host vault record; passphrase-protected or missing keys stay empty and are flagged in the preview. `ProxyJump` / `ProxyCommand` are reported, not applied. Known_hosts import is still separate.
+- **SSH Config Import** (`src/inventory/ssh-config.ts`, `src/inventory/ssh-import.ts`): Import dialog can read `~/.ssh/config` or another OpenSSH config. Parses `Host`, `HostName`, `User`, `Port`, `IdentityFile`, and `Include` (no globs). `Host *` supplies defaults; wildcard aliases and `Match` blocks are skipped. Concrete hosts land in an `SSH config` group in the current folder. Duplicate `user@address:port` entries are skipped. Unencrypted `IdentityFile` PEMs are copied into the host vault record; passphrase-protected or missing keys stay empty and are flagged in the preview. `ProxyJump` is stored on the imported host and linked to a matching inventory/import host when possible (first hop only). `ProxyCommand` is still reported, not applied. Known_hosts import is still separate.
 
 ---
 

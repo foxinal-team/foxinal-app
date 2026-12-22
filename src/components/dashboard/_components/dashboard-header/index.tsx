@@ -1,6 +1,8 @@
 import {
+  IconArrowsExchange,
   IconFolders,
   IconFolderShare,
+  IconKey,
   IconKeyboard,
   IconLock,
   IconSearch,
@@ -20,7 +22,7 @@ import { isApplePlatform } from "@/lib/shortcuts";
 import { cn, isTauriRuntime } from "@/lib/utils";
 import type { SessionTab } from "@/lib/sessions";
 
-export type DashboardView = "dashboard" | "session" | "sftp";
+export type DashboardView = "dashboard" | "session" | "sftp" | "tunnels" | "keys";
 
 type DashboardHeaderProps = {
   view: DashboardView;
@@ -30,6 +32,8 @@ type DashboardHeaderProps = {
   securityEnabled: boolean;
   onSelectView: (view: DashboardView) => void;
   onOpenLocalTerminal: () => void;
+  onOpenSftpForHost?: () => void;
+  onOpenSshForHost?: () => void;
   onOpenCommandPalette: () => void;
   onOpenSettings: () => void;
   onCycleTheme: () => void;
@@ -47,6 +51,8 @@ export function DashboardHeader({
   securityEnabled,
   onSelectView,
   onOpenLocalTerminal,
+  onOpenSftpForHost,
+  onOpenSshForHost,
   onOpenCommandPalette,
   onOpenSettings,
   onCycleTheme,
@@ -129,10 +135,50 @@ export function DashboardHeader({
             <IconTerminal2 {...iconProps} aria-hidden />
             <span className="max-[420px]:sr-only">Local</span>
           </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className={cn(
+              "h-auto gap-1.5 rounded-sm px-2 py-1.5 text-[0.78rem] font-semibold shadow-none sm:px-3 sm:text-[0.8125rem]",
+              view === "tunnels"
+                ? "bg-fox/12 text-ink shadow-(--shadow-sm) hover:bg-fox/12"
+                : "text-ink-muted hover:bg-foreground/5 hover:text-ink",
+            )}
+            aria-current={view === "tunnels" ? "page" : undefined}
+            onClick={() => onSelectView("tunnels")}
+          >
+            <IconArrowsExchange {...iconProps} aria-hidden />
+            <span className="max-[420px]:sr-only">Tunnels</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className={cn(
+              "h-auto gap-1.5 rounded-sm px-2 py-1.5 text-[0.78rem] font-semibold shadow-none sm:px-3 sm:text-[0.8125rem]",
+              view === "keys"
+                ? "bg-fox/12 text-ink shadow-(--shadow-sm) hover:bg-fox/12"
+                : "text-ink-muted hover:bg-foreground/5 hover:text-ink",
+            )}
+            aria-current={view === "keys" ? "page" : undefined}
+            onClick={() => onSelectView("keys")}
+          >
+            <IconKey {...iconProps} aria-hidden />
+            <span className="max-[420px]:sr-only">Keys</span>
+          </Button>
         </nav>
       </div>
 
       <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 xl:order-3 xl:ml-0 xl:justify-self-end">
+        {view === "session" && activeTab?.session.kind === "ssh" && onOpenSftpForHost ? (
+          <Button type="button" variant="outline" size="sm" onClick={onOpenSftpForHost}>
+            SFTP
+          </Button>
+        ) : null}
+        {view === "sftp" && onOpenSshForHost ? (
+          <Button type="button" variant="outline" size="sm" onClick={onOpenSshForHost}>
+            SSH
+          </Button>
+        ) : null}
         <ThemeToggle
           theme={theme}
           label={themeLabel}
