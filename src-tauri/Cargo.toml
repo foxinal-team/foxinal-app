@@ -15,10 +15,12 @@ name = "foxinal_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+# Keep Tauri on 2.12 so macOS links tao >= 0.37.2 (ObjC exceptions unwind).
+# 2.13 pulls gtk/webkit/tao 0.38 and is a separate jump; default `2` would float there.
+tauri-build = { version = "~2.7", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "~2.12", features = [] }
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

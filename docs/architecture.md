@@ -1,6 +1,6 @@
 # Architecture & System Design
 
-Foxinal is a local-first desktop SSH & SFTP client built on **Tauri 2** (Rust) and **Next.js 16 Static Export / React 19** (TypeScript). It delivers native performance and deep OS integration while retaining a modern web-based UI.
+Foxinal is a local-first desktop SSH & SFTP client built on **Tauri ~2.12** (Rust, `tao` ≥ 0.37.2 so macOS Objective-C exceptions can unwind) and **Next.js 16 Static Export / React 19** (TypeScript). It delivers native performance and deep OS integration while retaining a modern web-based UI.
 
 ---
 

@@ -24,8 +24,8 @@ SSH connection manager (in progress). Local-first dashboard (nested groups + SSH
 
 | Layer | Tech |
 |-------|------|
-| Frontend | React 19, TypeScript, Vite 7, Tailwind v4, shadcn/ui, xterm, `@tabler/icons-react` |
-| Backend | Rust (edition 2021), Tauri 2, `tauri-plugin-pty`, `ssh2` (SFTP) |
+| Frontend | React 19, TypeScript, Next.js 16 static export, Tailwind v4, shadcn/ui, xterm, `@tabler/icons-react` |
+| Backend | Rust (edition 2021), Tauri ~2.12 (`tao` ≥ 0.37.2), `tauri-plugin-pty`, `ssh2` (SFTP) |
 | Package manager | **pnpm** (see lockfile) |
 | Bundle id | `com.foxinal` |
 
@@ -108,7 +108,7 @@ Clean liquid-glass system via Tailwind v4 tokens in `src/index.css` (system UI f
 ## Commands
 
 ```bash
-pnpm tauri dev      # required for PTY/SSH; Vite :1420
+pnpm tauri dev      # required for PTY/SSH; Next :1420
 pnpm tauri build
 pnpm dev            # frontend only — terminal/SSH fail without Tauri
 ```
@@ -126,7 +126,8 @@ pnpm dev            # frontend only — terminal/SSH fail without Tauri
 
 ## Conventions
 
-- Prefer Tauri 2 docs; update `capabilities/default.json` when adding plugins
+- Prefer Tauri 2 docs; keep `tauri` / `@tauri-apps/api` / CLI on the **2.12** minor (`~2.12`). macOS 27 Campo Writing Tools can raise `NSException` inside `sendEvent:`; `tao` 0.35.x is `extern "C"` and aborts (`panic_cannot_unwind`). `tao` ≥ 0.37.2 unwinds so AppKit can catch it. Do not float to Tauri 2.13+ without a dedicated jump (gtk/webkit/tao 0.38). Never set `panic = "abort"` — that still aborts C-unwind frames.
+- Update `capabilities/default.json` when adding plugins
 - UI: add shadcn pieces with `pnpm dlx shadcn@latest add <name>`; keep Tabler icons (`iconLibrary: tabler` in `components.json`)
 - Prefer `@/` imports for `components`, `hooks`, `lib`, and feature modules
 - A11y: label icon-only controls; use `inert` on parked session/SFTP panes; inventory opens on double-click/Enter; SFTP folders open on Enter; toggles use `aria-pressed`

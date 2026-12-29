@@ -8,8 +8,9 @@ Guidelines for setting up the environment, running the app locally, adding featu
 
 - **Node.js**: LTS (v20+)
 - **Package Manager**: [pnpm](https://pnpm.io/)
-- **Rust**: Latest stable toolchain (`rustup update stable`)
+- **Rust**: Latest stable toolchain (`rustup update stable`); Tauri 2.12 needs rustc ≥ 1.90
 - **Tauri Prerequisites**: See [Tauri 2 Prerequisites](https://tauri.app/start/prerequisites/)
+- **Tauri line**: keep Rust `tauri` / `tauri-build` and JS `@tauri-apps/api` / `@tauri-apps/cli` on **2.12** (`~2.12` / `~2.7`). That pulls `tao` ≥ 0.37.2, which stops the macOS 27 Writing Tools `sendEvent:` abort. Do not `cargo update` onto 2.13+ without an explicit upgrade.
 - **OpenSSH**: `ssh` and `ssh-keygen` available on system `PATH`
 
 ---

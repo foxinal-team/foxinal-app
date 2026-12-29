@@ -114,7 +114,7 @@ Terminal panes (`src/components/terminal-view/link-provider.ts`) register a cust
 ## Smart Output Highlighting & Triggers
 
 - **Settings & Presets (`src/settings/outputRules.ts`, `src/settings/settings-dialog/output-rules-section.tsx`)**: Stores built-in presets (*Errors & Panics*, *Warnings*, *Success & Ready*, *IPv4 Addresses*, *HTTP 4xx/5xx*) and user-defined regex rules in `localStorage` (`foxinal-terminal-output-rules`) with live cross-window sync.
-- **Non-intrusive Highlighting (`src/components/terminal-view/output-highlighter.ts`)**: Uses `term.onWriteParsed` + `term.registerMarker` / `term.registerDecoration` strictly in the normal buffer (`buffer.type === "normal"`), capped per line/batch and bounded to 400 active decorations so TUI apps (`vim`, `htop`) and copy/paste remain untouched.
+- **Non-intrusive Highlighting (`src/components/terminal-view/output-highlighter.ts`)**: Uses `term.onWriteParsed` + `term.buffer.onBufferChange` + `term.registerMarker` / `term.registerDecoration` on the normal buffer, capped per line/batch and bounded to 400 active decorations. Highlights are dropped when the matched slice is rewritten, and all decorations are disposed while the alternate buffer is active (`vim`, `nano`, `htop`) so leftover warning colors cannot sit on top of a TUI. Returning to the normal buffer rescans and restores highlights that still match.
 - **Line-Buffered Triggers (`src/components/terminal-view/output-triggers.ts`)**: Evaluates ANSI-stripped complete lines on `pty.onData` with a 2.5s per-rule cooldown, supporting `toast`, `beep` (Web Audio), and `send-text` actions.
 
 ---
