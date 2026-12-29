@@ -21,6 +21,8 @@
 </p>
 
 <p align="center">
+  <a href="https://foxinal.vercel.app"><b>Website</b></a>
+  ·
   <a href="https://github.com/foxinal-team/foxinal-app/releases/latest"><b>Download</b></a>
   ·
   <a href="#why-foxinal">Why Foxinal</a>
@@ -34,7 +36,7 @@
 
 ## Why Foxinal
 
-Foxinal is a desktop home for the SSH hosts you actually use — grouped the way you think, with terminals and files a click away.
+Foxinal is a local-first SSH and SFTP desktop client for macOS and Linux — grouped the way you think, with terminals and files a click away. Product site: [foxinal.vercel.app](https://foxinal.vercel.app).
 
 | | |
 |---|---|
